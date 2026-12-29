@@ -110,7 +110,8 @@ fn suite_home_cards_open_in_all_catalogs_and_keep_paint_shortcuts_inactive() {
             assert!(find(&title).y > app.editor.settings.ui.title_height);
             let pos = find(&crate::i18n::text_in(lang, "Read Markdown notes"));
             assert!(Rect::from_min_size(Pos2::ZERO, size).contains(pos));
-            for (time, pressed) in [(1., true), (2., false)] {
+            // egui treats a one-second press as a long hold, not a click.
+            for (time, pressed) in [(1., true), (1.08, false)] {
                 let _ = frame(
                     &mut app,
                     &ctx,
@@ -128,7 +129,7 @@ fn suite_home_cards_open_in_all_catalogs_and_keep_paint_shortcuts_inactive() {
                 );
             }
             let _ = frame(&mut app, &ctx, size, vec![], 3.);
-            assert_eq!(app.suite.active, Destination::Note);
+            assert_eq!(app.suite.active, Destination::Note, "{lang:?} {size:?}");
             let before = app.editor.session.selected_tool.clone();
             let _ = frame(
                 &mut app,
