@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- [Select and arrange Flow topics](docs/flow.md#selection-and-arrangement) with Ctrl/Shift clicks, a box or Ctrl+A. Edit mixed styles, drag a selection, tidy rows or columns and align or distribute cards. Snap to nearby edges, centers and equal gaps, hold Alt for manual placement or Space to pan. Equal gaps check available space at whole-unit precision. Mixed-script labels can use additional installed Han or Hangul fonts.
+
 - Apply [Flow batch edits](docs/flow.md#batch-edits) to explicit visible topics. Patch style fields without overwriting other values, translate a set, align edges or centers, distribute equal gaps or center distances and tidy a row or column. Each change uses one checked map revision and Undo step across Session, JSONL and MCP.
 
-- Check [Flow](docs/flow.md) over a real Windows named pipe in the desktop test suite. An attached client styles, positions, connects, saves and exports topics while the desktop renders the same Session. Verify both file digests and unchanged map and Paint state after export.
+- Check [Flow](docs/flow.md) over a real Windows named pipe in the desktop test suite. An attached client styles, positions, connects, batch edits, saves and exports topics while the desktop renders the same Session. Verify both file digests and unchanged map and Paint state after export.
 
 - Design [Flow maps](docs/flow.md) on the desktop with style presets, custom colors, shapes, text sizes and bold type. Drag freely, Ctrl+drag a branch or Shift+drag to reparent. Edit directed links on the canvas or in the Links panel. Routes try to avoid other topics and labels. Ctrl+E opens the PNG/SVG controls with a size check. The four display languages include the new controls.
 

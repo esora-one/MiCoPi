@@ -7,7 +7,6 @@ impl View {
         &mut self,
         ui: &Ui,
         area: Rect,
-        bg: &Response,
         items: &[Topic],
         rects: &[Rect],
         bounds: Rect,
@@ -23,10 +22,12 @@ impl View {
         if focus_panel {
             *zoom = zoom.max(0.90);
         }
-        if self.draft.is_none() && self.drag.is_none() && ui.is_enabled() {
-            if bg.dragged() {
-                self.pan += bg.drag_delta();
-            }
+        if self.draft.is_none()
+            && self.drag.is_none()
+            && self.marquee.is_none()
+            && self.panning.is_none()
+            && ui.is_enabled()
+        {
             if let Some(pointer) = ui
                 .input(|i| i.pointer.hover_pos())
                 .filter(|p| area.contains(*p))
@@ -38,7 +39,7 @@ impl View {
             }
         }
         // Allow a branch to cross the edge of a map larger than the viewport.
-        if self.drag.is_some() && ui.is_enabled() {
+        if (self.drag.is_some() || self.marquee.is_some()) && ui.is_enabled() {
             if let Some(pos) = ui
                 .input(|i| i.pointer.hover_pos().filter(|_| i.pointer.primary_down()))
                 .filter(|p| area.contains(*p))
@@ -54,6 +55,20 @@ impl View {
         }
         if self.reveal && self.draft.is_some() {
             *zoom = zoom.max(0.85);
+        }
+        let group = (self.reveal && self.selection.len() > 1 && self.draft.is_none()).then(|| {
+            items
+                .iter()
+                .zip(rects)
+                .filter(|(t, _)| self.selection.contains(&t.id))
+                .fold(Rect::NOTHING, |b, (_, r)| b.union(*r))
+        });
+        if let Some(bounds) = group.filter(|b| b.is_positive()) {
+            *zoom = zoom.min(
+                (area.size() / (bounds.size() * unit + Vec2::splat(fs * 4.)))
+                    .min_elem()
+                    .max(0.001),
+            );
         }
         let z = *zoom * unit;
         // A free drag changes the document bounds. Keep a fixed camera until
@@ -77,7 +92,7 @@ impl View {
             let focus = self.draft.as_ref().map_or(self.selected, |d| d.id);
             if let Some(i) = items.iter().position(|t| t.id == focus) {
                 let safe = area.shrink(fs * 1.6);
-                let node = transform.mul_rect(rects[i]);
+                let node = transform.mul_rect(group.unwrap_or(rects[i]));
                 let axis = |min: f32, max: f32, lo: f32, hi: f32| {
                     if max - min > hi - lo {
                         (hi + lo - min - max) * 0.5
@@ -102,9 +117,8 @@ impl View {
         &mut self,
         ui: &Ui,
         area: Rect,
-        z: f32,
+        transform: TSTransform,
         tree: &Tree,
-        items: &[Topic],
         rects: &mut [Rect],
         cmd: &mut Option<Command>,
     ) {
@@ -112,7 +126,7 @@ impl View {
         let Some(free) = &drag.free else { return };
         let pointer = ui
             .input(|i| i.pointer.interact_pos())
-            .filter(|p| area.contains(*p));
+            .filter(|p| area.contains(*p) && ui.input(|i| i.focused));
         ui.ctx().set_cursor_icon(if pointer.is_some() {
             CursorIcon::Grabbing
         } else {
@@ -120,27 +134,42 @@ impl View {
         });
         if let Some(pos) = pointer {
             let at = tree.node(drag.source).unwrap().position.unwrap();
-            let delta = ((pos - free.press - (self.pan - free.pan)) / z).round();
+            let z = transform.scaling;
+            let mut delta = ((pos - free.press - (self.pan - free.pan)) / z).round();
+            if self.snap && !ui.input(|i| i.modifiers.alt) && delta != Vec2::ZERO {
+                delta = guides::snap(
+                    rects,
+                    &free.moving,
+                    delta,
+                    transform.inverse().mul_rect(area),
+                    z,
+                    &mut self.guides,
+                );
+            }
             let next = Position {
                 x: at.x.saturating_add(delta.x as i32),
                 y: at.y.saturating_add(delta.y as i32),
             };
-            let range = tree.branch(drag.source).unwrap();
-            for (topic, r) in items.iter().zip(rects) {
-                if topic.id == drag.source || (free.branch && range.contains(&topic.source)) {
+            for (&moving, r) in free.moving.iter().zip(rects) {
+                if moving {
                     *r = r.translate(delta);
                 }
             }
             if ui.input(|i| i.pointer.primary_released()) && next != at {
-                *cmd = Some(Command::Position(
-                    drag.source,
-                    next,
-                    free.branch,
-                    drag.revision,
-                ));
+                *cmd = Some(if free.ids.len() > 1 {
+                    Command::Translate(
+                        free.ids.clone(),
+                        delta.x as i32,
+                        delta.y as i32,
+                        drag.revision,
+                    )
+                } else {
+                    Command::Position(drag.source, next, free.branch, drag.revision)
+                });
             }
         }
-        if !ui.input(|i| i.pointer.primary_down()) {
+        if !ui.input(|i| i.pointer.primary_down() && i.focused) {
+            self.guides.clear();
             self.drag = None;
             ui.ctx().request_repaint();
         }

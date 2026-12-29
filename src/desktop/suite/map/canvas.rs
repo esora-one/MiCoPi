@@ -5,15 +5,15 @@ use std::sync::Arc;
 // Map-space geometry is stable across pan, zoom and inspector changes. Keep
 // its routing index out of the steady frame path, including during a drag.
 pub(super) struct Plot {
-    revision: u64,
-    items: Vec<Topic>,
+    pub(super) revision: u64,
+    pub(super) items: Vec<Topic>,
     rects: Vec<Rect>,
     links: Vec<diagram::Connection>,
     bounds: Rect,
 }
 
 impl Plot {
-    fn build(tree: &Tree, revision: u64) -> Arc<Self> {
+    pub(super) fn build(tree: &Tree, revision: u64) -> Arc<Self> {
         let items = layout::visible(tree);
         let rects = diagram::rects(&items);
         let links = diagram::connections(tree, &items, &rects);
@@ -158,34 +158,47 @@ impl View {
             if let Some((_, preview)) = self.draft.as_ref().and_then(|d| d.insertion.as_ref()) {
                 Plot::build(preview, flow.revision())
             } else {
-                if self
-                    .plot
-                    .as_ref()
-                    .is_none_or(|p| p.revision != flow.revision())
-                {
-                    self.plot = Some(Plot::build(flow.tree(), flow.revision()));
-                }
-                Arc::clone(self.plot.as_ref().unwrap())
+                Arc::clone(self.plot.as_ref().expect("view synchronized before canvas"))
             };
         let items = plot.items.as_slice();
         if !items.iter().any(|t| t.id == self.selected) {
-            self.selected = ROOT;
+            self.only(ROOT);
         }
         let palette = inspector::palette(c);
-        let transform = self.geometry(ui, area, &bg, items, &plot.rects, plot.bounds, a);
+        let panning = self.pan_gesture(ui, area, &bg);
+        let transform = self.geometry(ui, area, items, &plot.rects, plot.bounds, a);
+        self.guides.clear();
         let z = transform.scaling;
         let mut map_rects = std::borrow::Cow::Borrowed(plot.rects.as_slice());
         let mut links = std::borrow::Cow::Borrowed(plot.links.as_slice());
         if self.drag.as_ref().is_some_and(|d| d.free.is_some()) {
-            self.preview_position(ui, area, z, flow.tree(), items, map_rects.to_mut(), cmd);
+            self.preview_position(ui, area, transform, flow.tree(), map_rects.to_mut(), cmd);
             links = std::borrow::Cow::Owned(diagram::connections(flow.tree(), items, &map_rects));
         }
-        let tree = displayed(&self.draft, flow);
         let rects: Vec<_> = map_rects.iter().map(|&r| transform.mul_rect(r)).collect();
         let fs = layout::FONT * z;
         dot_grid(&p, area, area.center() + self.pan, fs * 1.7, c);
-        let active = self.draft.as_ref().map_or(self.selected, |d| d.id);
+        if !panning {
+            self.box_gesture(
+                ui,
+                &bg,
+                area,
+                transform,
+                items,
+                &rects,
+                flow.revision(),
+                cmd,
+            );
+        }
+        let tree = displayed(&self.draft, flow);
         let mut edit_rect = None;
+        let mut start_drag = None;
+        // Egui counts successive clicks across widgets. A toolbar click or a
+        // modified selection click must never start a rename on another card.
+        let previous = ui
+            .input(|i| i.pointer.primary_clicked())
+            .then(|| self.last_topic_click.take())
+            .flatten();
         for (i, t) in items.iter().enumerate().skip(1) {
             let from = rects[t.parent.unwrap()];
             let to = rects[i];
@@ -203,6 +216,15 @@ impl View {
             );
         }
         self.draw_links(ui, &p, &bg, tree, &links, transform, &rects, palette, cmd);
+        if bg.clicked()
+            && !panning
+            && cmd.is_none()
+            && self.draft.is_none()
+            && self.linking.is_none()
+            && !ui.input(|i| i.modifiers.shift || i.modifiers.ctrl || i.modifiers.command)
+        {
+            *cmd = Some(Command::Pick(BTreeSet::new(), self.selected));
+        }
         if let Some((from, _)) = self.linking {
             if let Some(source) = items.iter().position(|t| t.id == from) {
                 if let Some(pointer) = ui
@@ -216,6 +238,9 @@ impl View {
                 }
             }
         }
+        // Guides and the marquee stay behind cards, text and fold controls.
+        self.draw_selection(&p, c, items, &rects);
+        guides::paint(&p, transform, &self.guides, c);
         for (i, t) in items.iter().enumerate() {
             let r = rects[i];
             if !r.intersects(area) {
@@ -224,7 +249,7 @@ impl View {
             let id = ui.id().with(("flow-topic", flow.generation(), t.id));
             let node = &tree.nodes()[t.source];
             let hit = ui.interact(r.intersect(area), id, Sense::click_and_drag());
-            if ui.is_enabled() && self.draft.is_none() {
+            if ui.is_enabled() && !panning && self.draft.is_none() && self.marquee.is_none() {
                 if let Some((from, rev)) = self.linking {
                     if hit.clicked() {
                         *cmd = Some(if t.id == from {
@@ -234,30 +259,21 @@ impl View {
                         });
                     }
                 } else {
-                    if hit.double_clicked() {
-                        self.selected = t.id;
-                        *cmd = Some(Command::Rename);
-                    } else if hit.clicked() {
-                        *cmd = Some(Command::Select(t.id));
-                    }
-                    if hit.drag_started_by(PointerButton::Primary) {
-                        let free = ui.input(|i| {
-                            (self.layout == MapLayout::Free && !i.modifiers.shift).then(|| {
-                                FreeDrag {
-                                    press: i.pointer.press_origin().unwrap_or(r.center()),
-                                    pan: self.pan,
-                                    branch: i.modifiers.command || i.modifiers.ctrl,
-                                }
-                            })
-                        });
-                        if t.id != ROOT || free.is_some() {
-                            self.selected = t.id;
-                            self.drag = Some(Drag {
-                                source: t.id,
-                                revision: flow.revision(),
-                                free,
-                            });
+                    let mods = ui.input(|i| i.modifiers);
+                    if hit.clicked() {
+                        let plain = !(mods.command || mods.ctrl || mods.shift);
+                        if plain
+                            && previous == Some(t.id)
+                            && (hit.double_clicked() || hit.triple_clicked())
+                        {
+                            *cmd = Some(Command::RenameAt(t.id));
+                        } else {
+                            self.last_topic_click = plain.then_some(t.id);
+                            *cmd = Some(self.click_topic(t.id, mods));
                         }
+                    }
+                    if hit.drag_started_by(PointerButton::Primary) && !self.inspector.dirty() {
+                        start_drag = Some((t.id, r));
                     }
                 }
                 if self.drag.is_none() && hit.hovered() {
@@ -268,7 +284,11 @@ impl View {
             }
             let paint = palette.topic(t, &node.style);
             let ink = paint.stroke;
-            let selected = t.id == active || (hit.hovered() && self.linking.is_some());
+            let selected = self
+                .draft
+                .as_ref()
+                .map_or_else(|| self.highlighted().contains(&t.id), |d| d.id == t.id)
+                || (hit.hovered() && self.linking.is_some());
             let fill = if hit.hovered() && !selected {
                 paint.fill.lerp_to_gamma(c.text, 0.06)
             } else {
@@ -280,7 +300,14 @@ impl View {
                 p.rect_stroke(
                     r.expand(3. * z),
                     radius + 2.,
-                    Stroke::new((1.7 * z).max(0.8), c.accent_text),
+                    Stroke::new(
+                        if self.selection.len() > 1 && t.id == self.selected {
+                            2.35
+                        } else {
+                            (1.7 * z).max(1.2)
+                        },
+                        c.accent_text,
+                    ),
                     StrokeKind::Outside,
                 );
             }
@@ -314,7 +341,7 @@ impl View {
                 let fold = Rect::from_center_size(center, Vec2::splat(fs * 1.35));
                 if fold.intersects(area) {
                     let toggle = ui.interact(fold.intersect(area), id.with("fold"), Sense::click());
-                    if toggle.clicked() && self.draft.is_none() {
+                    if toggle.clicked() && !panning && self.draft.is_none() {
                         *cmd = Some(Command::Toggle(t.id));
                     }
                     p.circle(
@@ -429,6 +456,9 @@ impl View {
                 self.drag = None;
                 ui.ctx().request_repaint();
             }
+        }
+        if let Some((id, r)) = start_drag {
+            self.start_drag(ui, flow, items, id, r);
         }
         if let (Some(draft), Some(rect)) = (&mut self.draft, edit_rect) {
             if ui.is_enabled() {

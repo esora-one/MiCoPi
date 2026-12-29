@@ -24,11 +24,16 @@ shared sibling writer in `src/application/codec.rs`. `src/application/flow/expor
 preflights the output and builds a scene for the window-free font, PNG and
 SVG writers in `src/application/flow/export/`. The workbench manifest
 exposes the commands and `workbench.flow` state. In `src/desktop/suite/`,
-`map.rs` owns the Flow toolbar, inline drafts, selection and keyboard routing.
+`map.rs` owns the Flow toolbar, inline drafts and keyboard routing.
+`map/selection.rs` owns selection gestures and captures group drag targets.
 `map/canvas.rs` caches map geometry and draws and hit-tests topics and drop
 targets. `map/camera.rs` controls pan, zoom and the free drag preview.
+`map/guides.rs` computes and draws snap guides in map coordinates.
 `map/connections.rs` clips and hit-tests dashed arrows. `map/inspector.rs`
-owns the style, link and export controls. `flow.rs` retains the read-only
+owns mixed styles, links and export controls. `map/arrange.rs` presents
+alignment, spacing and tidy commands. `map/fonts.rs` checks for missing
+Han or Hangul glyphs when the map or interface language changes.
+`flow.rs` retains the read-only
 heading view.
 The suite hands file choices and discard checks to the Windows desktop bridge.
 

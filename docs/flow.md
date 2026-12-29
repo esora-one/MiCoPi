@@ -13,6 +13,10 @@ Press Enter again to start its next sibling.
 
 | Gesture | Result |
 | --- | --- |
+| Click, Ctrl+click or Shift+click | Select one topic, toggle membership or add a topic. |
+| Drag from empty space | **Box select** starts on. Drag in either direction to select every visible topic the box touches. Shift adds, Ctrl toggles. |
+| Ctrl+A | Select all unfolded topics, including those outside the viewport. In a text field, select its text. |
+| Esc or click empty space | Clear the selection. Esc cancels an active gesture or draft first. |
 | Click a topic, then F2, or double-click it | Select the entire label for inline editing. Enter or clicking away commits valid text. Esc cancels the draft. |
 | Tab or **+ Child** | Append a child, expanding the parent. Creating and naming a topic is one Undo step. |
 | Enter or **+ Sibling** | Insert after the selected branch. At the root, Enter starts a child. |
@@ -20,14 +24,16 @@ Press Enter again to start its next sibling.
 | Drop in the middle of a topic in an automatic layout | Move the complete branch under it. A highlighted outline shows the target. |
 | Drop at its top or bottom edge in an automatic layout | A line marks insertion before or after a sibling. The root accepts only children. Empty or cyclic drops leave the map unchanged. |
 | **Collapse**, **Expand** or a branch's minus/plus button | Hide or reveal all descendants. |
-| Delete or Backspace | Remove the selected branch. Undo restores its full subtree. |
+| Delete or Backspace | Remove a single selected branch. Undo restores its full subtree. |
 | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo or redo a map change. The text field handles its own typing history while focused. |
-| Drag the background, scroll, or choose **Fit to Window** | Pan, zoom around the pointer or recenter the full map. |
+| Space+drag or middle-drag | Pan over topics or the background. Turn off **Box select** to pan with a plain background drag. |
+| Scroll or choose **Fit to Window** | Zoom around the pointer or recenter the full map. |
 | Ctrl+N, Ctrl+O, Ctrl+S or Ctrl+Shift+S | New, Open, Save or Save As. The first save opens a file chooser. |
-| **Free** and drag | Position the selected topic, including the root. Its branches stay connected. |
-| Ctrl+drag in **Free** | Move a whole branch, including any folded children. |
-| Shift+drag in **Free** | Apply the same branch reorder or reparent gesture as an automatic layout. Free positions are preserved. |
-| **Style** | Edit the selected topic’s colors, shape and type. |
+| Drag a selected topic in **Free** | Move all selected topics by the same amount, keeping their branches connected. Hold Alt to bypass **Snap**. |
+| Ctrl+drag a single topic in **Free** | Move a whole branch, including any folded children. |
+| Shift+drag a single topic in **Free** | Reorder or reparent the branch as in an automatic layout. Free positions are preserved. |
+| **Style** | Change colors, shape and type for the selection in any layout. |
+| **Arrange** | Switch to Free, then tidy, align or distribute selected topics. |
 | **Connect** and click another topic | Add a directed link. Esc cancels the pending connection. |
 | **Links** or click a dashed arrow or its label | Inspect incoming and outgoing links. Edit a label or color, or remove one connection. |
 | Ctrl+E or **Export…** | Choose PNG or SVG, scale, theme and background. Review the size before opening the native file chooser. |
@@ -40,19 +46,50 @@ new parent’s color. Drag labels stay clear of the active drop target and
 insertion line. The selected layout travels with the document. Pan, zoom
 and panel visibility stay in the view.
 
-In **Free**, arrows navigate by screen direction. Dragging previews the
-move until release. Esc or a release outside the canvas cancels the move.
-One Undo reverses a whole drag. **Style → Reset free positions** starts
-again from the balanced arrangement. Undo can recover the previous positions.
+In **Free**, arrows navigate by screen direction. With one topic selected,
+**Style → Reset free positions** starts the entire map again from the balanced
+arrangement. Undo recovers the previous positions.
 In narrow views the style and link panels bring the selected topic into
 focus. **Fit to Window** restores the whole diagram.
 
+## Selection and arrangement
+
+Try box-selecting three siblings, opening **Arrange** and choosing **Switch
+to Free** if needed. **Tidy row** lines up their centers and spaces the
+cards in one edit. **Tidy column** stacks them vertically. Drag the selection
+to place it. Hold the pointer just inside a canvas edge to pan during a drag.
+Esc or a release outside the canvas cancels a box or move. One Undo reverses
+a completed edit. Changes to the selection alone leave Undo history intact.
+
+- **Align to selection** lines up two or more topics against the outer
+  edges or center of the selection. This changes only the chosen axis.
+- **Equal gaps** keeps the two end topics in place and equalizes the space
+  between card edges. **Equal centers** spaces the centers instead. Both
+  require at least three topics. For overlapping topics or a short span,
+  use a tidy command to make room. See [Batch edits](#batch-edits) for
+  ordering and rounding.
+- **Snap** shows alignment guides near the centers and edges of other
+  on-screen topics. Two capped lines indicate equal gaps between neighbors.
+  The snap range is six screen points, capped at 24 map units. Disable
+  **Snap** in the toolbar or hold Alt while dragging for precise placement.
+
+The selection includes only visible topics. Folding a branch drops its
+hidden children from the set. A group move leaves unselected descendants
+and linked neighbors in place. Select one topic to rename, add, delete,
+reparent or connect. Selection outlines, guides and tool toggles stay out
+of saved maps and exports.
+
+**Style** marks differing values as **Mixed**. Changing one field preserves
+other properties on each selected topic. For example, choose **Pill** to
+unify shapes while keeping each branch's own colors.
 Choose a color preset under **Style**, or enter a six-digit RGB value in
 **Fill**, **Border** or **Text**. A preset supplies fill and border colors
 and lets Flow choose contrasting text. The circular arrow clears one custom
-color. **Reset style** restores the selected topic’s defaults. A custom
+color. **Reset style** restores all selected topics' defaults. A custom
 border also colors the line from its parent. Enter or leaving an input field
 commits the edit. Ctrl+S includes a pending valid field.
+
+## Links and files
 
 To connect two topics in different branches, select the source, click
 **Connect**, then click the destination. Use **Links** to choose an incoming
@@ -141,9 +178,9 @@ has one Undo step. A no-op keeps the revision and redo history. The caller
 chooses the exact topics to edit. Neither children nor linked neighbors join
 the set automatically.
 
-With `flow.nodes.style`, supply a partial `style` object, an array named
-`clear` containing any of `fill`, `stroke`, `text`, `bold`, or both. Clear
-restores automatic values. Each property can appear only once. To restore
+With `flow.nodes.style`, supply a partial `style` object, a `clear` array
+or both. List any of `fill`, `stroke`, `text` and `bold` in `clear` to
+restore automatic values. Each property can appear only once. To restore
 every default use `reset: true` alone with `ids`. The singular
 `flow.node.style` still replaces a complete style.
 

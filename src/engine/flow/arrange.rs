@@ -121,11 +121,26 @@ fn distribute(cards: &mut [Card], mode: Arrangement) -> Result<(), &'static str>
         }
         (((left + right - width) * 0.5).clamp(low, high), gap)
     } else {
-        let gap = (span + first.half[a] + last.half[a] - total) / intervals;
-        if gap < -0.5 {
+        // A center must land on a whole unit. Even a small negative average
+        // gap can cost an entire unit between two of the interior cards.
+        let step = |l: &Card, r: &Card| (l.half[a] + r.half[a]).ceil();
+        let mut remaining: f64 = cards.windows(2).map(|p| step(&p[0], &p[1])).sum();
+        if span < remaining {
             return Err("Not enough space. Use Tidy row or Tidy column.");
         }
-        (first.center[a] - first.half[a], gap)
+        let gap = (span + first.half[a] + last.half[a] - total) / intervals;
+        let end = last.center[a];
+        let mut ideal = first.center[a];
+        for i in 1..cards.len() - 1 {
+            let prev = &cards[i - 1];
+            let min = step(prev, &cards[i]);
+            remaining -= min;
+            ideal += prev.half[a] + cards[i].half[a] + gap;
+            // Reserve enough room for every subsequent card without
+            // accumulating rounding error or moving the outer two.
+            cards[i].center[a] = ideal.round().clamp(prev.center[a] + min, end - remaining);
+        }
+        return Ok(());
     };
     // Round only the final centers. Rounding each interval would shift the
     // last card and accumulate a visible error on long rows.

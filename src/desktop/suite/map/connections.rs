@@ -72,6 +72,8 @@ impl View {
         let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|pos| {
             self.draft.is_none()
                 && self.drag.is_none()
+                && self.marquee.is_none()
+                && self.panning.is_none()
                 && self.linking.is_none()
                 && ui.is_enabled()
                 && area.contains(*pos)

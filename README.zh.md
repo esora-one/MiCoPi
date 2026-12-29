@@ -1,6 +1,6 @@
 # MiCoPi
 
-[MiCoPi 主页](docs/suite.md)提供 Paint、Flow 和 Note 三个入口。可在 Paint 继续绘画，在 [Flow 编辑思维导图](docs/flow.md)，或在 Note 阅读 Markdown。Flow 可以将标题导入为可编辑的分支，并保存为独立的 `.micoflow` 文件。可自定义主题样式、自由摆放节点、添加带标签的关联线，并将可见导图导出为 PNG 或 SVG。
+[MiCoPi 主页](docs/suite.md)提供 Paint、Flow 和 Note 三个入口。可在 Paint 继续绘画，在 [Flow 编辑思维导图](docs/flow.md)，或在 Note 阅读 Markdown。Flow 可以将标题导入为可编辑的分支，并保存为独立的 `.micoflow` 文件。支持点选或框选多个节点、批量修改样式、对齐与等距分布、拖动吸附辅助线、添加带标签的关联线，并可将可见导图导出为 PNG 或 SVG。
 
 [命名工作区布局](docs/workspace-layouts.md)已接入 Workspace 菜单、命令搜索和连接桌面的 MCP，支持保存、明确更新、切换及删除。版本化布局存储保留绘画文档并读取旧布局；完整 CI 和原生截图审查仍待完成。
 

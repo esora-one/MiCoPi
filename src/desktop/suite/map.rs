@@ -3,14 +3,18 @@ use super::*;
 use crate::{
     application::{flow::Flow, Action as Request, Session},
     engine::flow::{
-        diagram, layout, Layout as MapLayout, Link, Placement, Position, Style as TopicStyle, Tree,
-        ROOT,
+        diagram, layout, Arrangement, Layout as MapLayout, Link, Placement, Position, Tree, ROOT,
     },
 };
+use std::collections::BTreeSet;
+mod arrange;
 mod camera;
 mod canvas;
 mod connections;
+mod fonts;
+mod guides;
 mod inspector;
+mod selection;
 use inspector::{Inspector, Panel};
 #[cfg(test)]
 mod tests;
@@ -34,18 +38,25 @@ enum Command {
     Save,
     Add(Placement),
     Rename,
+    RenameAt(u32),
     Delete,
     Toggle(u32),
     Undo,
     Redo,
     Select(u32),
+    Pick(BTreeSet<u32>, u32),
+    SelectAll,
+    Align(Arrangement),
+    Snap,
+    MarqueeTool,
+    Translate(Vec<u32>, i32, i32, u64),
     Move(u32, u32, Placement, u64),
     Arrow(Key),
     Fit,
     Arrange(MapLayout, bool),
     Position(u32, Position, bool, u64),
     Panel(Panel),
-    Style(TopicStyle),
+    Style(Value),
     Connect,
     Link(u32, u32, u64),
     Inspect(u32, u32),
@@ -69,6 +80,8 @@ struct FreeDrag {
     press: Pos2,
     pan: Vec2,
     branch: bool,
+    ids: Vec<u32>,
+    moving: Vec<bool>,
 }
 
 struct Drag {
@@ -79,11 +92,20 @@ struct Drag {
 
 pub(super) struct View {
     generation: u64,
+    // Keyboard focus stays valid when the selection is empty.
     selected: u32,
+    last_topic_click: Option<u32>,
+    selection: BTreeSet<u32>,
+    marquee: Option<selection::Marquee>,
+    box_tool: bool,
+    panning: Option<PointerButton>,
+    snap: bool,
+    guides: Vec<guides::Guide>,
     draft: Option<Draft>,
     drag: Option<Drag>,
     layout: MapLayout,
     plot: Option<std::sync::Arc<canvas::Plot>>,
+    coverage: fonts::Coverage,
     free_center: Option<Pos2>,
     focus_panel: bool,
     inspector: Inspector,
@@ -100,10 +122,18 @@ impl Default for View {
         Self {
             generation: 0,
             selected: ROOT,
+            last_topic_click: None,
+            selection: BTreeSet::from([ROOT]),
+            marquee: None,
+            box_tool: true,
+            panning: None,
+            snap: true,
+            guides: Vec::new(),
             draft: None,
             drag: None,
             layout: MapLayout::Balanced,
             plot: None,
+            coverage: fonts::Coverage::default(),
             free_center: None,
             focus_panel: false,
             inspector: Inspector::default(),
@@ -132,7 +162,11 @@ impl View {
     fn sync(&mut self, flow: &Flow) {
         if self.generation != flow.generation() {
             self.generation = flow.generation();
-            self.selected = ROOT;
+            self.only(ROOT);
+            self.last_topic_click = None;
+            self.marquee = None;
+            self.panning = None;
+            self.guides.clear();
             if !self.inspector.dirty() {
                 self.inspector = Inspector::default();
             }
@@ -159,8 +193,22 @@ impl View {
             self.drag = None;
             self.error = Some("The map changed. Refresh before editing.".into());
         }
-        if flow.tree().node(self.selected).is_none() {
-            self.selected = ROOT;
+        if self
+            .marquee
+            .as_ref()
+            .is_some_and(|m| m.revision != flow.revision())
+        {
+            self.marquee = None;
+            self.error = Some("The map changed. Refresh before editing.".into());
+        }
+        if self
+            .plot
+            .as_ref()
+            .is_none_or(|p| p.revision != flow.revision())
+        {
+            let plot = canvas::Plot::build(flow.tree(), flow.revision());
+            self.retain_visible(&plot.items);
+            self.plot = Some(plot);
         }
     }
 
@@ -186,12 +234,19 @@ impl View {
                     "flow.save"
                         | "flow.layout"
                         | "flow.node.position"
+                        | "flow.nodes.translate"
+                        | "flow.nodes.arrange"
+                        | "flow.nodes.style"
                         | "flow.link.edit"
                         | "flow.link.remove"
                 ) {
-                    self.selected =
-                        reply["result"]["node_id"].as_u64().unwrap_or(ROOT as u64) as u32;
-                    self.reveal = true;
+                    let focus = reply["result"]["node_id"].as_u64().unwrap_or(ROOT as u64) as u32;
+                    if !(self.selection.len() > 1
+                        && matches!(action, "flow.undo" | "flow.redo" | "flow.node.collapse"))
+                    {
+                        self.only(focus);
+                        self.reveal = true;
+                    }
                 }
                 true
             }
@@ -204,11 +259,10 @@ impl View {
 
     fn apply_design(&mut self, s: &mut Session, edit: Command) -> bool {
         match edit {
-            Command::Style(style) => self.execute(
-                s,
-                "flow.node.style",
-                json!({"id":self.selected,"style":style}),
-            ),
+            Command::Style(mut patch) => {
+                patch["ids"] = json!(self.targets());
+                self.execute(s, "flow.nodes.style", patch)
+            }
             Command::ChangeLink(link, revision) => {
                 let mut args = json!({"id":link.from,"target":link.to,"label":link.label,"expected_flow_revision":revision});
                 if let Some(color) = link.color {
@@ -221,7 +275,7 @@ impl View {
     }
 
     pub(super) fn finish(&mut self, s: &mut Session) -> bool {
-        match self.inspector.pending(s.flow(), self.selected) {
+        match self.inspector.pending(s.flow()) {
             Ok(Some(edit)) => {
                 if !self.apply_design(s, edit) {
                     return false;
@@ -294,19 +348,33 @@ impl View {
     fn command(&mut self, s: &mut Session, command: Command) -> Option<FileCommand> {
         use Command::*;
         if matches!(command, Cancel) {
+            if self.draft.is_none()
+                && !self.inspector.editing()
+                && self.linking.is_none()
+                && self.drag.is_none()
+                && self.marquee.is_none()
+                && self.error.is_none()
+                && self.exported.is_none()
+            {
+                self.selection.clear();
+            }
+            self.marquee = None;
+            self.guides.clear();
             self.draft = None;
             self.inspector.discard();
             self.linking = None;
             self.exported = None;
             self.drag = None;
             self.error = None;
-            self.reveal = true;
             return None;
         }
         if !self.finish(s) {
             return None;
         }
         let id = self.selected;
+        if self.selection.len() != 1 && matches!(command, Add(_) | Rename | Delete | Connect) {
+            return None;
+        }
         if !matches!(command, Connect | Zoom(_) | Fit) {
             self.linking = None;
         }
@@ -318,6 +386,10 @@ impl View {
             }
             Add(placement) => self.begin(s.flow(), Some(placement)),
             Rename => self.begin(s.flow(), None),
+            RenameAt(id) => {
+                self.only(id);
+                self.begin(s.flow(), None);
+            }
             Delete if id != ROOT => {
                 self.execute(s, "flow.node.delete", json!({"id":id}));
             }
@@ -345,8 +417,40 @@ impl View {
                 );
             }
             Select(target) => {
-                self.selected = target;
+                self.only(target);
                 self.error = None;
+            }
+            Pick(ids, focus) => self.pick(ids, focus),
+            SelectAll => {
+                let ids = self
+                    .plot
+                    .as_ref()
+                    .unwrap()
+                    .items
+                    .iter()
+                    .map(|t| t.id)
+                    .collect();
+                self.pick(ids, self.selected);
+            }
+            Snap => self.snap = !self.snap,
+            MarqueeTool => self.box_tool = !self.box_tool,
+            Translate(ids, dx, dy, revision) => {
+                self.execute(
+                    s,
+                    "flow.nodes.translate",
+                    json!({"ids":ids,"dx":dx,"dy":dy,"expected_flow_revision":revision}),
+                );
+            }
+            Align(mode) => {
+                if self.selection.len() >= mode.minimum()
+                    && self.execute(
+                        s,
+                        "flow.nodes.arrange",
+                        json!({"ids":self.targets(),"mode":mode}),
+                    )
+                {
+                    self.reveal = true;
+                }
             }
             Arrow(key) => self.navigate(s, key),
             Fit => self.fit(),
@@ -361,10 +465,11 @@ impl View {
             Panel(panel) => {
                 self.inspector.toggle(panel);
                 self.fit();
-                self.focus_panel = matches!(
-                    self.inspector.panel,
-                    Some(inspector::Panel::Style | inspector::Panel::Links)
-                );
+                self.focus_panel = self.selection.len() == 1
+                    && matches!(
+                        self.inspector.panel,
+                        Some(inspector::Panel::Style | inspector::Panel::Links)
+                    );
             }
             edit @ (Style(_) | ChangeLink(..)) => {
                 self.apply_design(s, edit);
@@ -389,7 +494,7 @@ impl View {
                 }
             }
             Inspect(from, to) => {
-                self.selected = from;
+                self.only(from);
                 if self.inspector.panel != Some(inspector::Panel::Links) {
                     self.fit();
                 }
@@ -408,7 +513,9 @@ impl View {
                 };
                 self.pan *= zoom / old;
                 self.zoom = Some(zoom);
-                self.reveal = true;
+                // Group fitting is for Arrange. Explicit zoom must be able to
+                // inspect part of a selection larger than the viewport.
+                self.reveal = self.selection.len() == 1;
             }
             _ => {}
         }
@@ -465,7 +572,7 @@ impl View {
             }
         };
         if let Some(t) = neighbor {
-            self.selected = t.id;
+            self.only(t.id);
             self.reveal = true;
         } else if s.flow().tree().node(here.id).is_some_and(|n| n.collapsed)
             && matches!(key, Key::ArrowRight | Key::ArrowLeft)
@@ -487,7 +594,7 @@ impl View {
             if input.consume_key(Modifiers::NONE, Key::Escape) {
                 return Some(Cancel);
             }
-            if stale || self.drag.is_some() {
+            if stale || self.drag.is_some() || self.marquee.is_some() || self.panning.is_some() {
                 return None;
             }
             let command = Modifiers::COMMAND;
@@ -509,6 +616,9 @@ impl View {
             }
             if self.draft.is_some() || self.inspector.editing() {
                 return None;
+            }
+            if input.consume_key(command, Key::A) {
+                return Some(SelectAll);
             }
             if input.consume_key(shift, Key::Z) || input.consume_key(command, Key::Y) {
                 return Some(Redo);
@@ -556,6 +666,7 @@ impl View {
         cmd: &mut Option<Command>,
     ) {
         use Command::*;
+        let single = self.selection.len() == 1;
         let node = flow.tree().node(self.selected).unwrap();
         let branch = flow
             .tree()
@@ -631,32 +742,53 @@ impl View {
             ) {
                 *cmd = Some(File(FileCommand::Outline));
             }
+            ui.separator();
+            if ui
+                .selectable_label(self.box_tool, tr("Box select"))
+                .on_hover_text(tr("Drag empty space to select · Space+drag to pan"))
+                .clicked()
+            {
+                *cmd = Some(MarqueeTool);
+            }
+            if ui
+                .add_enabled(
+                    self.layout == MapLayout::Free,
+                    Button::selectable(self.snap && self.layout == MapLayout::Free, tr("Snap")),
+                )
+                .on_hover_text(tr("Snap to topics in Free layout · Hold Alt to bypass"))
+                .clicked()
+            {
+                *cmd = Some(Snap);
+            }
         });
         ui.add_space(a.item_spacing);
         ui.horizontal_wrapped(|ui| {
             ui.add_space(a.panel_padding);
             if ui
-                .add(Button::new(tr("+ Child").color(c.accent_text)).fill(c.tint(0.18)))
+                .add_enabled(
+                    single,
+                    Button::new(tr("+ Child").color(c.accent_text)).fill(c.tint(0.18)),
+                )
                 .on_hover_text("Tab")
                 .clicked()
             {
                 *cmd = Some(Add(Placement::Child));
             }
-            if button(ui, "+ Sibling", "Enter", node.id != ROOT) {
+            if button(ui, "+ Sibling", "Enter", single && node.id != ROOT) {
                 *cmd = Some(Add(Placement::After));
             }
-            if button(ui, "Edit", "F2", true) {
+            if button(ui, "Edit", "F2", single) {
                 *cmd = Some(Rename);
             }
             if button(
                 ui,
                 if node.collapsed { "Expand" } else { "Collapse" },
                 "Fold or Expand Branch",
-                branch,
+                single && branch,
             ) {
                 *cmd = Some(Toggle(self.selected));
             }
-            if button(ui, "Delete", "Delete Branch", node.id != ROOT) {
+            if button(ui, "Delete", "Delete Branch", single && node.id != ROOT) {
                 *cmd = Some(Delete);
             }
             ui.separator();
@@ -670,8 +802,17 @@ impl View {
                 *cmd = Some(Panel(inspector::Panel::Style));
             }
             if ui
+                .selectable_label(
+                    self.inspector.panel == Some(inspector::Panel::Arrange),
+                    tr("Arrange"),
+                )
+                .clicked()
+            {
+                *cmd = Some(Panel(inspector::Panel::Arrange));
+            }
+            if ui
                 .add_enabled(
-                    flow.tree().nodes().len() > 1,
+                    single && flow.tree().nodes().len() > 1,
                     Button::selectable(self.linking.is_some(), tr("Connect")),
                 )
                 .on_hover_text(tr("Choose a target topic · Esc to cancel"))
@@ -732,15 +873,42 @@ impl View {
                 *cmd = Some(Command::Fit);
             }
             ui.add_space(a.item_spacing);
-            ui.label(
-                RichText::new(format!("{}  {count}", crate::i18n::text("Topics"))).color(c.muted),
-            );
+            let picked = self.highlighted().len();
+            if picked > 1 || self.marquee.is_some() {
+                ui.label(
+                    RichText::new(format!(
+                        "{}  {picked} / {count}",
+                        crate::i18n::text("Selected")
+                    ))
+                    .strong()
+                    .color(c.accent_text),
+                );
+            } else {
+                ui.label(
+                    RichText::new(format!("{}  {count}", crate::i18n::text("Topics")))
+                        .color(c.muted),
+                );
+            }
             if ui.available_width() > a.font_size * 16. {
                 ui.separator();
                 let hint = if self.draft.is_some() {
                     "Enter to confirm · Esc to cancel"
                 } else if self.linking.is_some() {
                     "Choose a target topic · Esc to cancel"
+                } else if self.marquee.is_some() {
+                    "Shift adds · Ctrl toggles · Esc cancels"
+                } else if self.drag.as_ref().is_some_and(|d| d.free.is_some()) {
+                    if self.snap {
+                        "Snap to topics in Free layout · Hold Alt to bypass"
+                    } else {
+                        "Esc to cancel"
+                    }
+                } else if self.selection.len() > 1 {
+                    if self.layout == MapLayout::Free {
+                        "Drag selected topics · Style or Arrange · Esc to clear"
+                    } else {
+                        "Style selected topics or switch to Free to arrange"
+                    }
                 } else if self.layout == MapLayout::Free
                     && self.drag.as_ref().is_none_or(|d| d.free.is_some())
                 {
@@ -748,7 +916,7 @@ impl View {
                 } else if self.drag.is_some() {
                     "Drop on a topic to nest, or on its top or bottom edge to reorder."
                 } else {
-                    "Double-click to edit · Drag a topic to move · Scroll to zoom"
+                    "Ctrl+click to select topics · Space+drag to pan · Scroll to zoom"
                 };
                 ui.add(Label::new(tr(hint).color(c.muted)).truncate())
                     .on_hover_text(tr(hint));
@@ -764,6 +932,7 @@ impl View {
         s: &mut Session,
     ) -> Option<FileCommand> {
         self.sync(s.flow());
+        self.coverage.ensure(ui.ctx(), s.flow());
         let stale = self
             .draft
             .as_ref()
@@ -808,7 +977,14 @@ impl View {
         }
         let mut file = None;
         if let Some(action) = cmd.take() {
+            let input = self.inspector.input_id();
             file = self.command(s, action);
+            // A keyboard save can finish the input before TextEdit sees a
+            // focus change. The next Undo belongs to Flow, not the old field.
+            if let Some(id) = input.filter(|_| !self.inspector.dirty()) {
+                ui.memory_mut(|m| m.surrender_focus(id));
+                self.inspector.discard();
+            }
             ui.ctx().request_repaint();
         }
         ui.add_space(a.item_spacing);

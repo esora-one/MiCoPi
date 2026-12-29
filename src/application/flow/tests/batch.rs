@@ -330,3 +330,28 @@ fn tidy_unstacks_ties_near_canvas_edge_and_repeated_layout_is_deterministic() {
     );
     assert_eq!(points, centers(&s, &[1, 2, 4]));
 }
+
+#[test]
+fn tight_equal_gaps_require_enough_whole_units_between_each_pair() {
+    let mut s = placed();
+    for (id, x) in [(2, 0), (3, 152), (4, 364), (5, 575)] {
+        call(&mut s, "flow.node.position", json!({"id":id,"x":x,"y":0}));
+    }
+    let ids = [2, 3, 4, 5];
+    let args = json!({"ids":ids,"mode":"distribute_horizontal_gaps"});
+    reject(&mut s, "flow.nodes.arrange", args.clone());
+    call(&mut s, "flow.node.position", json!({"id":5,"x":576,"y":0}));
+    call(&mut s, "flow.nodes.arrange", args);
+    assert_eq!(centers(&s, &ids), [[0, 0], [192, 0], [384, 0], [576, 0]]);
+
+    // The wider root needs 205 whole units on both sides, even though
+    // rounding the total width once would suggest that 409 is enough.
+    let args = json!({"ids":[2,1,4],"mode":"distribute_horizontal_gaps"});
+    for (id, x) in [(1, 150), (4, 409)] {
+        call(&mut s, "flow.node.position", json!({"id":id,"x":x,"y":0}));
+    }
+    reject(&mut s, "flow.nodes.arrange", args.clone());
+    call(&mut s, "flow.node.position", json!({"id":4,"x":410,"y":0}));
+    call(&mut s, "flow.nodes.arrange", args);
+    assert_eq!(centers(&s, &[2, 1, 4]), [[0, 0], [205, 0], [410, 0]]);
+}

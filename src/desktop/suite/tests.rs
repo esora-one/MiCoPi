@@ -427,15 +427,27 @@ fn suite_flow_attached_client_publishes_the_same_map_as_the_desktop_frame() {
             "flow.link.add",
             json!({"id":1,"target":2,"label":"Arrival"}),
         ),
+        (
+            "flow.nodes.style",
+            json!({"ids":[2,1],"style":{"bold":true},"expected_flow_revision":5}),
+        ),
+        (
+            "flow.nodes.translate",
+            json!({"ids":[1,2],"dx":-38,"dy":24,"expected_flow_revision":6}),
+        ),
+        (
+            "flow.nodes.arrange",
+            json!({"ids":[1,2],"mode":"tidy_row","expected_flow_revision":7}),
+        ),
         ("flow.save", json!({"path":dir.join("attached.micoflow")})),
         ("flow.state", json!({})),
         (
             "flow.export",
-            json!({"path":dir.join("map.svg"),"expected_flow_revision":6}),
+            json!({"path":dir.join("map.svg"),"expected_flow_revision":9}),
         ),
         (
             "flow.export",
-            json!({"path":dir.join("map.png"),"expected_flow_revision":6}),
+            json!({"path":dir.join("map.png"),"expected_flow_revision":9}),
         ),
         ("flow.state", json!({})),
     ];
@@ -465,11 +477,17 @@ fn suite_flow_attached_client_publishes_the_same_map_as_the_desktop_frame() {
             "{label}"
         );
     }
-    assert_eq!(results[6], results[9]);
-    assert_eq!(results[6]["dirty"], false);
-    assert_eq!(results[6]["layout"], "free");
-    assert_eq!(results[6]["nodes"][1]["style"]["shape"], "pill");
-    for (i, name) in [(7, "map.svg"), (8, "map.png")] {
+    let state = &results[9];
+    assert_eq!(*state, results[12]);
+    assert_eq!(state["dirty"], false);
+    assert_eq!(state["layout"], "free");
+    let nodes = &state["nodes"];
+    assert_eq!(nodes[1]["style"]["shape"], "pill");
+    assert_eq!(nodes[1]["style"]["fill"], "#A3E5D2");
+    assert_eq!(nodes[0]["style"]["bold"], true);
+    assert_eq!(nodes[1]["style"]["bold"], true);
+    assert_eq!(nodes[0]["position"]["y"], nodes[1]["position"]["y"]);
+    for (i, name) in [(10, "map.svg"), (11, "map.png")] {
         let bytes = std::fs::read(dir.join(name)).unwrap();
         assert_eq!(results[i]["sha256"], format!("{:x}", Sha256::digest(bytes)));
         assert_eq!(results[i]["link_count"], 1);

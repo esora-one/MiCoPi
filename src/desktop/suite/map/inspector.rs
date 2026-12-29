@@ -6,8 +6,19 @@ use crate::engine::flow::{Shape as TopicShape, Size as TopicSize, MAX_LABEL};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Panel {
     Style,
+    Arrange,
     Links,
     Export,
+}
+
+#[derive(Default, PartialEq)]
+struct Mixed {
+    fill: bool,
+    stroke: bool,
+    text: bool,
+    shape: bool,
+    size: bool,
+    bold: bool,
 }
 
 struct Input {
@@ -90,6 +101,10 @@ impl Inspector {
         self.panel == Some(Panel::Links) && self.edge == Some((link.from, link.to))
     }
 
+    pub fn input_id(&self) -> Option<Id> {
+        self.input.as_ref().map(|field| field.id)
+    }
+
     pub fn editing(&self) -> bool {
         self.input.is_some()
     }
@@ -118,7 +133,7 @@ impl Inspector {
 
     // Keyboard Save and product navigation can happen before egui reports a
     // lost focus. Finish the same field against its captured revision.
-    pub fn pending(&self, flow: &Flow, id: u32) -> Result<Option<Command>, &'static str> {
+    pub fn pending(&self, flow: &Flow) -> Result<Option<Command>, &'static str> {
         if !self.dirty() {
             return Ok(None);
         }
@@ -143,20 +158,21 @@ impl Inspector {
             }
             return Ok(Some(Command::ChangeLink(link, field.revision)));
         }
-        let mut style = flow
-            .tree()
-            .node(id)
-            .ok_or("Topic not found.")?
-            .style
-            .clone();
-        let value = parse_hex(&field.text)?;
-        match field.key {
-            "Fill" => style.fill = value,
-            "Border" => style.stroke = value,
-            "Text" => style.text = value,
+        Ok(Some(Self::color_patch(field.key, parse_hex(&field.text)?)))
+    }
+
+    fn color_patch(key: &str, color: Option<String>) -> Command {
+        let field = match key {
+            "Fill" => "fill",
+            "Border" => "stroke",
+            "Text" => "text",
             _ => unreachable!(),
-        }
-        Ok(Some(Command::Style(style)))
+        };
+        Command::Style(if let Some(value) = color {
+            json!({"style":{(field):value}})
+        } else {
+            json!({"clear":[field]})
+        })
     }
 
     // Treat a text-field edit as one action, including a pasted hex value.
@@ -167,8 +183,10 @@ impl Inspector {
         current: &str,
         limit: usize,
         revision: u64,
+        mixed: bool,
     ) -> Result<Option<String>, &'static str> {
-        let id = ui.id().with(key);
+        // A committed map edit starts a new text-undo scope.
+        let id = ui.id().with((key, revision));
         let mut input = if self.input.as_ref().is_some_and(|x| x.id == id) {
             self.input.take().unwrap()
         } else {
@@ -184,7 +202,9 @@ impl Inspector {
             TextEdit::singleline(&mut input.text)
                 .id(id)
                 .char_limit(limit)
-                .hint_text(if limit == 7 {
+                .hint_text(if mixed {
+                    tr("Mixed")
+                } else if limit == 7 {
                     RichText::new("#RRGGBB")
                 } else {
                     tr("Optional label")
@@ -214,7 +234,9 @@ impl Inspector {
         value: &mut Option<String>,
         default: Color32,
         revision: u64,
-    ) -> Result<(), &'static str> {
+        mixed: bool,
+    ) -> Result<bool, &'static str> {
+        let mut changed = false;
         let color = value
             .as_ref()
             .and_then(|v| u32::from_str_radix(&v[1..], 16).ok())
@@ -225,7 +247,22 @@ impl Inspector {
             ui.horizontal(|ui| {
                 let side = a.control_height * 0.75;
                 let (r, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
-                ui.painter().rect_filled(r, side * 0.3, color);
+                if mixed {
+                    let ink = ui.visuals().weak_text_color();
+                    ui.painter().rect_stroke(
+                        r,
+                        side * 0.3,
+                        Stroke::new(1_f32, ink),
+                        StrokeKind::Inside,
+                    );
+                    ui.painter().hline(
+                        r.shrink(4.).x_range(),
+                        r.center().y,
+                        Stroke::new(1.5_f32, ink),
+                    );
+                } else {
+                    ui.painter().rect_filled(r, side * 0.3, color);
+                }
                 ui.add_sized(
                     vec2(a.font_size * 4., a.control_height),
                     Label::new(tr(name)).truncate(),
@@ -236,10 +273,19 @@ impl Inspector {
                     .clicked()
                 {
                     *value = None;
+                    changed = true;
                 }
-                match self.edit(ui, name, value.as_deref().unwrap_or_default(), 7, revision) {
+                let current = if mixed {
+                    ""
+                } else {
+                    value.as_deref().unwrap_or_default()
+                };
+                match self.edit(ui, name, current, 7, revision, mixed) {
                     Ok(Some(s)) => match parse_hex(&s) {
-                        Ok(color) => *value = color,
+                        Ok(color) => {
+                            *value = color;
+                            changed = true;
+                        }
                         Err(e) => error = Some(e),
                     },
                     Err(e) => error = Some(e),
@@ -247,7 +293,7 @@ impl Inspector {
                 }
             })
         });
-        error.map_or(Ok(()), Err)
+        error.map_or(Ok(changed), Err)
     }
 
     fn style(
@@ -256,13 +302,44 @@ impl Inspector {
         a: &Appearance,
         c: &theme::Colors,
         flow: &Flow,
-        id: u32,
+        topic: &layout::Topic,
+        selection: &BTreeSet<u32>,
         cmd: &mut Option<Command>,
     ) -> Result<(), &'static str> {
-        let node = flow.tree().node(id).unwrap();
-        let mut style = node.style.clone();
-        ui.add(Label::new(RichText::new(&node.text).strong()).truncate())
-            .on_hover_text(&node.text);
+        let node = &flow.tree().nodes()[topic.source];
+        let style = &node.style;
+        let mut mixed = Mixed::default();
+        let effective = |n: &crate::engine::flow::Node| {
+            n.style.bold.unwrap_or(n.parent.is_none_or(|p| p == ROOT))
+        };
+        let count = selection.len();
+        if count > 1 {
+            for other in flow
+                .tree()
+                .nodes()
+                .iter()
+                .filter(|n| selection.contains(&n.id))
+            {
+                let s = &other.style;
+                mixed.fill |= s.fill != style.fill;
+                mixed.stroke |= s.stroke != style.stroke;
+                mixed.text |= s.text != style.text;
+                mixed.shape |= s.shape != style.shape;
+                mixed.size |= s.size != style.size;
+                mixed.bold |= effective(other) != effective(node);
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("{}  {count}", crate::i18n::text("Selected"))).strong(),
+                );
+                if mixed != Mixed::default() {
+                    ui.label(tr("Mixed").small().color(c.muted));
+                }
+            });
+        } else {
+            ui.add(Label::new(RichText::new(&node.text).strong()).truncate())
+                .on_hover_text(&node.text);
+        }
         section(ui, a, c, "Color presets");
         ui.horizontal_wrapped(|ui| {
             for (fill, stroke) in [
@@ -274,14 +351,15 @@ impl Inspector {
                 (0x48436d, 0x9484dd),
             ] {
                 let hex = format!("#{fill:06X}");
-                let active = style.fill.as_ref() == Some(&hex);
+                let active = !mixed.fill && style.fill.as_ref() == Some(&hex);
                 if swatch(ui, diagram::rgb(fill), a.control_height, active)
                     .on_hover_text(&hex)
                     .clicked()
                 {
-                    style.fill = Some(hex);
-                    style.stroke = Some(format!("#{stroke:06X}"));
-                    style.text = None;
+                    *cmd = Some(Command::Style(json!({
+                        "style": {"fill": hex, "stroke": format!("#{stroke:06X}")},
+                        "clear": ["text"]
+                    })));
                 }
             }
         });
@@ -292,7 +370,12 @@ impl Inspector {
                 (TopicShape::Rectangle, "Rectangle"),
                 (TopicShape::Pill, "Pill"),
             ] {
-                ui.selectable_value(&mut style.shape, v, tr(title));
+                if ui
+                    .selectable_label(!mixed.shape && style.shape == v, tr(title))
+                    .clicked()
+                {
+                    *cmd = Some(Command::Style(json!({"style":{"shape":v}})));
+                }
             }
         });
         section(ui, a, c, "Text size");
@@ -302,37 +385,39 @@ impl Inspector {
                 (TopicSize::Normal, "Normal"),
                 (TopicSize::Large, "Large"),
             ] {
-                ui.selectable_value(&mut style.size, v, tr(title));
+                if ui
+                    .selectable_label(!mixed.size && style.size == v, tr(title))
+                    .clicked()
+                {
+                    *cmd = Some(Command::Style(json!({"style":{"size":v}})));
+                }
             }
         });
-        let mut bold = style.bold.unwrap_or(node.parent.is_none_or(|p| p == ROOT));
-        if ui.checkbox(&mut bold, tr("Bold")).changed() {
-            style.bold = Some(bold);
+        let mut bold = !mixed.bold && effective(node);
+        if ui
+            .add(egui::Checkbox::new(&mut bold, tr("Bold")).indeterminate(mixed.bold))
+            .changed()
+        {
+            *cmd = Some(Command::Style(json!({"style":{"bold":bold}})));
         }
         ui.separator();
         section(ui, a, c, "Custom colors");
-        let items = layout::visible(flow.tree());
-        if let Some(topic) = items.iter().find(|t| t.id == id) {
-            let paint = palette(c).topic(topic, &style);
-            self.color(ui, a, "Fill", &mut style.fill, paint.fill, flow.revision())?;
-            self.color(
-                ui,
-                a,
-                "Border",
-                &mut style.stroke,
-                paint.stroke,
-                flow.revision(),
-            )?;
-            self.color(ui, a, "Text", &mut style.text, paint.text, flow.revision())?;
+        let paint = palette(c).topic(topic, style);
+        for (name, original, default, mixed) in [
+            ("Fill", &style.fill, paint.fill, mixed.fill),
+            ("Border", &style.stroke, paint.stroke, mixed.stroke),
+            ("Text", &style.text, paint.text, mixed.text),
+        ] {
+            let mut value = original.clone();
+            if self.color(ui, a, name, &mut value, default, flow.revision(), mixed)? {
+                *cmd = Some(Self::color_patch(name, value));
+            }
         }
         ui.add_space(a.item_spacing);
         if ui.button(tr("Reset style")).clicked() {
-            style = TopicStyle::default();
+            *cmd = Some(Command::Style(json!({"reset":true})));
         }
-        if style != node.style {
-            *cmd = Some(Command::Style(style));
-        }
-        if flow.tree().layout() == MapLayout::Free {
+        if count == 1 && flow.tree().layout() == MapLayout::Free {
             ui.separator();
             let at = node.position.unwrap();
             ui.label(
@@ -500,7 +585,14 @@ impl Inspector {
             });
         let mut next = edge.clone();
         section(ui, a, c, "Link label");
-        if let Some(text) = self.edit(ui, "link-label", &edge.label, MAX_LABEL, flow.revision())? {
+        if let Some(text) = self.edit(
+            ui,
+            "link-label",
+            &edge.label,
+            MAX_LABEL,
+            flow.revision(),
+            false,
+        )? {
             next.label = text;
         }
         section(ui, a, c, "Link color");
@@ -527,6 +619,7 @@ impl Inspector {
             &mut next.color,
             palette(c).link(edge),
             flow.revision(),
+            false,
         )?;
         ui.add_space(a.item_spacing);
         if ui.button(tr("Remove link")).clicked() {
@@ -572,6 +665,7 @@ impl View {
         pane.horizontal(|ui| {
             let title = match panel {
                 Panel::Style => "Topic style",
+                Panel::Arrange => "Arrange topics",
                 Panel::Links => "Links",
                 Panel::Export => "Export map",
             };
@@ -589,7 +683,27 @@ impl View {
             .auto_shrink([false, false])
             .show(&mut pane, |ui| {
                 let result = match panel {
-                    Panel::Style => self.inspector.style(ui, a, c, flow, id, cmd),
+                    Panel::Arrange => {
+                        self.arrange_panel(ui, a, c, cmd);
+                        Ok(())
+                    }
+                    Panel::Style if self.selection.is_empty() => {
+                        ui.label(tr("Select a topic to edit its style.").color(c.muted));
+                        Ok(())
+                    }
+                    Panel::Style => {
+                        let topic = self
+                            .plot
+                            .as_ref()
+                            .and_then(|plot| plot.items.iter().find(|t| t.id == id))
+                            .expect("selected topic in the synchronized plot");
+                        self.inspector
+                            .style(ui, a, c, flow, topic, &self.selection, cmd)
+                    }
+                    Panel::Links if self.selection.len() != 1 => {
+                        ui.label(tr("Select one topic to edit its links.").color(c.muted));
+                        Ok(())
+                    }
                     Panel::Links => {
                         self.inspector
                             .links(ui, a, c, flow, id, self.linking.is_some(), cmd)

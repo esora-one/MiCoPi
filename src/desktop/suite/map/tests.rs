@@ -1,4 +1,5 @@
 use super::*;
+mod selection_cases;
 
 struct Harness {
     ctx: Context,
@@ -228,6 +229,10 @@ fn flow_geometry_folds_fits_and_preserves_a_cursor_anchor() {
     let right = layout::arrange(h.session.flow().tree(), false);
     assert!(right.iter().all(|t| t.column >= 0));
     assert_eq!(right[1].row, (right[2].row + right[3].row) * 0.5);
+    // Background drag pans with the marquee tool off. The space and middle
+    // button overrides have separate coverage with the tool still on.
+    h.control("Box select");
+    assert!(!h.view.box_tool);
     let alpha = h.position("Alpha");
     h.click(alpha);
     let before = h.session.flow().revision();
@@ -247,6 +252,8 @@ fn flow_geometry_folds_fits_and_preserves_a_cursor_anchor() {
     h.frame(vec![Event::PointerMoved(start), press(start, true)]);
     h.frame(vec![Event::PointerMoved(start + vec2(50., 24.))]);
     h.frame(vec![press(start + vec2(50., 24.), false)]);
+    assert!(h.view.pan.length() > 15.);
+    assert_eq!(h.view.selection, BTreeSet::from([2]));
     assert!(h.position("Alpha").distance(anchor) > 15.);
     let fit = h.position(&crate::i18n::text("Fit to Window"));
     h.click(fit);

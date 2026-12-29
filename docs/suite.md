@@ -22,9 +22,12 @@ or add a Paint Undo step. Finish an active contact before switching.
 
 [Edit a mind map](flow.md) starting from one central topic, or choose **Open…**
 to resume a `.micoflow` file. Double-click to edit, use Tab to add a child
-and drag a branch to another topic in either automatic layout. Use **Style**
-to change the selected topic, **Free** to move topics on the canvas and
-**Connect** to draw a labeled cross-link. **Export…** publishes a PNG or
+and drag a branch to another topic in either automatic layout. Ctrl+click
+topics or drag a box to [select several topics](flow.md#selection-and-arrangement).
+Use **Style** to change their appearance together. In **Free**, open
+**Arrange** to tidy a row, align edges or distribute topics. Hold Alt
+while dragging to bypass snapping, or Space to pan. Choose a single topic
+and **Connect** to draw a labeled cross-link. **Export…** publishes a PNG or
 SVG. Choose **Save** to keep an editable file. Switching products retains
 the map, zoom, layout and history. Leaving the editor commits valid text.
 Resolve an invalid or conflicting draft before switching.

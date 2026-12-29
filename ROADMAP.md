@@ -55,10 +55,11 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 - [x] **2f. [Flow batch edits](docs/flow.md#batch-edits).** Address visible topics by
   explicit IDs. Patch shared style fields, translate, align and space topics
   in one verified Undo per change. Reject invalid or stale sets as a unit.
-- [ ] **2g. Flow selection and guides.** Select individual topics or a
-  rectangle, show mixed values, align or distribute in Free layout and
-  snap a dragged selection to nearby edges and centers. Keep selection and
-  guides out of saved files and exports. Verify pan, zoom and cancellation.
+- [x] **2g. [Flow selection and guides](docs/flow.md#selection-and-arrangement).**
+  Select by click or rectangle, patch mixed styles, move explicit sets and
+  align, tidy or distribute in Free layout. Snap to edges, centers and equal
+  gaps. Keep gestures and guides out of files and exports. Cover zoom, pan,
+  cancellation and concurrent edits with pointer and keyboard tests.
 - [ ] **2h. Flow references.** Allow groups, images and drawing references.
   Flow topics must never execute workflow nodes or alter image composition.
 - [ ] **3. Note.** Start with source editing, headings, outline navigation,
