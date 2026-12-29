@@ -622,7 +622,14 @@ impl Session {
         }
         let mut result = json!({});
         for (index, (id, op, args)) in plan.into_iter().enumerate() {
-            let event_args = args.clone();
+            // The import reads the Note snapshot, but its event must not
+            // retain the source body in the shared 512-entry diagnostics ring.
+            let event_args = if op == Some(Operation::FlowImport) {
+                json!({"markdown_bytes":args["markdown"].as_str().map(str::len),
+                       "discard":args["discard"] == true})
+            } else {
+                args.clone()
+            };
             if op == Some(Operation::Export) {
                 self.export_event = None;
             }
@@ -837,12 +844,18 @@ impl Session {
                     if recording {
                         self.replay_action(&id, &event_args, op, false, Some(e.to_string()), None)?;
                     }
+                    let direct_flow = op.is_some_and(Operation::is_flow) && id == action.action;
                     self.record(EventKind::Action {
                         action: id,
                         args: event_args,
                         success: false,
                         error: Some(e.message.clone()),
                     });
+                    // A direct Flow command stages a single change. Keep the
+                    // localized reason intact and reserve step counts for macros.
+                    if direct_flow {
+                        return Err(e);
+                    }
                     return Err(ActionError::new(
                         &e.code,
                         format!(

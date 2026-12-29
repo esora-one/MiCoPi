@@ -54,6 +54,9 @@ Use one JSONL run, MCP session or [attached desktop](suite.md) for a sequence.
 Separate standalone CLI processes each start with a fresh map. The same
 registry provides action nodes, schemas and the `workbench.flow` resource
 through `context.read`. Query `flow.state` before editing a shared map.
+For a direct `flow.import`, the `events.list` entry records the byte count
+and discard flag on success or failure. It omits the Markdown source.
+A workflow or pipeline can still retain its own supplied parameters.
 
 | Action | Arguments and effect |
 | --- | --- |

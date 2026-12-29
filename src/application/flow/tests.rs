@@ -344,3 +344,44 @@ fn flow_limits_reject_deep_moves_and_out_of_order_files_without_partial_edits() 
     wide.add(1025, ROOT, Placement::Child, "B".into()).unwrap();
     assert!(wide.validate(1026).is_err());
 }
+
+#[test]
+fn flow_import_events_omit_note_bodies_and_single_errors_keep_their_message() {
+    let mut s = session();
+    let source = "# 灯り\n\nPrivate paragraph\n\n## Scene";
+    call(&mut s, "flow.import", json!({"markdown":source}));
+    let failed = s
+        .apply(Action::new(
+            "flow.import",
+            json!({"markdown":"Private rejected source","discard":true}),
+        ))
+        .unwrap_err();
+    assert_eq!(failed.message, "No Markdown headings found.");
+    let events = call(&mut s, "events.list", json!({}));
+    let imports = events["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["action"] == "flow.import")
+        .collect::<Vec<_>>();
+    assert_eq!(imports.len(), 2);
+    assert_eq!(
+        imports[0]["args"],
+        json!({"markdown_bytes":source.len(),"discard":false})
+    );
+    assert_eq!(
+        imports[1]["args"],
+        json!({"markdown_bytes":"Private rejected source".len(),"discard":true})
+    );
+    assert!(!events.to_string().contains("Private"));
+    assert_eq!(s.flow().tree().nodes()[1].text, "Scene");
+    let missing = path("missing.micoflow");
+    let error = s
+        .apply(Action::new(
+            "flow.open",
+            json!({"path":missing,"discard":true}),
+        ))
+        .unwrap_err();
+    assert_eq!(error.message, "Flow file not found.");
+    assert_eq!(s.flow().tree().nodes()[0].text, "灯り");
+}
