@@ -22,7 +22,11 @@ flowchart TD
 candidate edits, revisions, dirty state, saved path and verified history stay
 independent of Paint. Direct Flow edits bypass the Paint journal. Paint
 transactions reject Flow mutations. The workbench registry exposes the tree
-through `flow.state` and the `workbench.flow` resource.
+through `flow.state` and the `workbench.flow` resource. Topic styles, layout,
+free coordinates and directed links are part of the map outcome. Link
+endpoints are stable topic IDs and never change the tree traversal. PNG,
+SVG and the desktop use the same visible geometry. Export is a guarded
+file operation outside map history and Paint replay.
 
 [MiCoPi Home](suite.md) routes one desktop between Paint, the Flow editor
 and Note. Flow can preview the same bounded Markdown snapshot as Note and

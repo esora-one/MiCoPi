@@ -17,21 +17,49 @@ Press Enter again to start its next sibling.
 | Tab or **+ Child** | Append a child, expanding the parent. Creating and naming a topic is one Undo step. |
 | Enter or **+ Sibling** | Insert after the selected branch. At the root, Enter starts a child. |
 | Arrow keys | Move between visible topics. Follow a branch outward or return toward its parent. |
-| Drop in the middle of a topic | Move the complete branch under it. A highlighted outline shows the target. |
-| Drop at its top or bottom edge | A line marks insertion before or after a sibling. The root accepts only children. Empty or cyclic drops leave the map unchanged. |
+| Drop in the middle of a topic in an automatic layout | Move the complete branch under it. A highlighted outline shows the target. |
+| Drop at its top or bottom edge in an automatic layout | A line marks insertion before or after a sibling. The root accepts only children. Empty or cyclic drops leave the map unchanged. |
 | **Collapse**, **Expand** or a branch's minus/plus button | Hide or reveal all descendants. |
 | Delete or Backspace | Remove the selected branch. Undo restores its full subtree. |
 | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo or redo a map change. The text field handles its own typing history while focused. |
 | Drag the background, scroll, or choose **Fit to Window** | Pan, zoom around the pointer or recenter the full map. |
 | Ctrl+N, Ctrl+O, Ctrl+S or Ctrl+Shift+S | New, Open, Save or Save As. The first save opens a file chooser. |
+| **Free** and drag | Position the selected topic, including the root. Its branches stay connected. |
+| Ctrl+drag in **Free** | Move a whole branch, including any folded children. |
+| Shift+drag in **Free** | Apply the same branch reorder or reparent gesture as an automatic layout. Free positions are preserved. |
+| **Style** | Edit the selected topic’s colors, shape and type. |
+| **Connect** and click another topic | Add a directed link. Esc cancels the pending connection. |
+| **Links** or click a dashed arrow or its label | Inspect incoming and outgoing links. Edit a label or color, or remove one connection. |
+| Ctrl+E or **Export…** | Choose PNG or SVG, scale, theme and background. Review the size before opening the native file chooser. |
 
 **Balanced** distributes branches around the root by visible leaf count.
 **Right tree** arranges all branches to the right in file order. Both layouts
 recompute automatically when the tree changes. Branch colors follow the
 top-level topic ID when siblings change order. A nested branch inherits its
 new parent’s color. Drag labels stay clear of the active drop target and
-insertion line. Layout, zoom and panning stay in the current view and never
-mark the document dirty.
+insertion line. The selected layout travels with the document. Pan, zoom
+and panel visibility stay in the view.
+
+In **Free**, arrows navigate by screen direction. Dragging previews the
+move until release. Esc or a release outside the canvas cancels the move.
+One Undo reverses a whole drag. **Style → Reset free positions** starts
+again from the balanced arrangement. Undo can recover the previous positions.
+In narrow views the style and link panels bring the selected topic into
+focus. **Fit to Window** restores the whole diagram.
+
+Choose a color preset under **Style**, or enter a six-digit RGB value in
+**Fill**, **Border** or **Text**. A preset supplies fill and border colors
+and lets Flow choose contrasting text. The circular arrow clears one custom
+color. **Reset style** restores the selected topic’s defaults. A custom
+border also colors the line from its parent. Enter or leaving an input field
+commits the edit. Ctrl+S includes a pending valid field.
+
+To connect two topics in different branches, select the source, click
+**Connect**, then click the destination. Use **Links** to choose an incoming
+or outgoing arrow, including a link to a currently hidden topic. Give the
+arrow an optional label and color. The route tries to avoid topics and
+other labels. Very dense maps can still have crossings. Move topics in
+**Free** to open up space. A link neither changes parentage nor opens a URL.
 
 Use **Note outline** to preview a Markdown file, then **Use as map** to copy
 its headings. **Back to map** leaves the preview without importing. New, Open,
@@ -183,7 +211,7 @@ projects cannot be overwritten.
 
 Run `cargo test --locked --lib application::flow::` and
 `python scripts/smoke-flow.py --cli target/release/micopi-cli.exe` with a
-matching build. These check tree edits, history, file failures and equivalent
-JSONL/MCP results. Run `cargo test --locked --lib desktop::suite::` with
+matching build. These check tree edits, history, design data, file failures,
+visible-only export, output size guards and equivalent JSONL/MCP results. Run `cargo test --locked --lib desktop::suite::` with
 matching Windows plugins to cover keyboard, drag, layout, navigation and
 unsaved state. Interactive Windows acceptance is separate.

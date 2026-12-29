@@ -1,6 +1,6 @@
 # MiCoPi
 
-[MiCoPi 홈](docs/suite.md)에서 Paint, Flow, Note를 엽니다. Paint에서 그림 작업을 이어가고 [Flow에서 마인드맵을 편집](docs/flow.md)하거나 Note에서 Markdown을 읽을 수 있습니다. Flow는 제목을 편집 가능한 분기로 가져오고 별도의 `.micoflow` 파일로 저장합니다.
+[MiCoPi 홈](docs/suite.md)에서 Paint, Flow, Note를 엽니다. Paint에서 그림 작업을 이어가고 [Flow에서 마인드맵을 편집](docs/flow.md)하거나 Note에서 Markdown을 읽을 수 있습니다. Flow는 제목을 편집 가능한 분기로 가져오고 별도의 `.micoflow` 파일로 저장합니다. 주제의 스타일과 위치를 조절하고 레이블이 있는 관계선을 추가한 뒤, 표시된 마인드맵을 PNG 또는 SVG로 내보낼 수 있습니다.
 
 [이름 있는 작업 공간 레이아웃](docs/workspace-layouts.md)은 Workspace 메뉴, 명령 검색, 데스크톱에 연결된 MCP에서 저장, 명시적 업데이트, 전환 및 삭제를 제공합니다. 버전 관리 저장소는 기존 레이아웃을 읽고 그림 문서를 유지합니다. 전체 CI 검증과 네이티브 화면 확인은 아직 완료되지 않았습니다.
 

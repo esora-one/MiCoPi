@@ -720,3 +720,42 @@ fn export_preflights_size_revision_extension_and_atomic_destination() {
     let out = call(&mut s, "flow.export", json!({"path":path("wide.svg")}));
     assert!(out["width"].as_u64().unwrap() > 131072);
 }
+
+#[test]
+fn reciprocal_links_route_clear_of_topics_and_other_labels() {
+    use crate::engine::flow::{diagram, layout};
+    let mut s = session();
+    call(
+        &mut s,
+        "flow.import",
+        json!({"markdown":include_str!("../../desktop/suite/lanterns.md")}),
+    );
+    let before = state(&mut s)["nodes"].clone();
+    for (from, to, label) in [
+        (3, 6, "Rei arrives"),
+        (9, 4, "Delivers"),
+        (2, 5, "Meets"),
+        (5, 2, "Acts in"),
+    ] {
+        call(
+            &mut s,
+            "flow.link.add",
+            json!({"id":from,"target":to,"label":label}),
+        );
+    }
+    let tree = s.flow.tree();
+    let topics = layout::visible(tree);
+    let rects = diagram::rects(&topics);
+    let links = diagram::connections(tree, &topics, &rects);
+    assert_eq!(links.len(), 4);
+    for (i, link) in links.iter().enumerate() {
+        let text = link.label.unwrap();
+        assert!(rects.iter().all(|r| !text.intersects(*r)));
+        assert!(links[..i]
+            .iter()
+            .all(|l| !text.intersects(l.label.unwrap())));
+        assert_eq!(link.arrow[0], link.curve[3]);
+        assert!(link.bounds().contains(text.center()));
+    }
+    assert_eq!(state(&mut s)["nodes"], before);
+}

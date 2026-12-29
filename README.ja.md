@@ -1,6 +1,6 @@
 # MiCoPi
 
-[MiCoPi ホーム](docs/suite.md)から Paint、Flow、Note を開けます。Paint で作画を再開し、[Flow でマインドマップを編集](docs/flow.md)したり、Note で Markdown を読んだりできます。Flow は見出しを編集可能な枝として取り込み、独立した `.micoflow` ファイルに保存できます。
+[MiCoPi ホーム](docs/suite.md)から Paint、Flow、Note を開けます。Paint で作画を再開し、[Flow でマインドマップを編集](docs/flow.md)したり、Note で Markdown を読んだりできます。Flow は見出しを編集可能な枝として取り込み、独立した `.micoflow` ファイルに保存できます。トピックのスタイルと位置を調整し、ラベル付きの関連線を追加して、表示中のマップを PNG または SVG に書き出せます。
 
 [名前付きワークスペース配置](docs/workspace-layouts.md)は Workspace メニュー、コマンド検索、接続先デスクトップの MCP から保存・明示的な更新・切り替え・削除を提供します。旧配置の読み込みと描画文書の保持に対応するソース実装です。完全な CI 検証とネイティブ画面の確認は未完了です。
 

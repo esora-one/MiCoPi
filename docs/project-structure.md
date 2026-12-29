@@ -21,8 +21,11 @@ preflights the output and builds a scene for the window-free font, PNG and
 SVG writers in `src/application/flow/export/`. The workbench manifest
 exposes the commands and `workbench.flow` state. In `src/desktop/suite/`,
 `map.rs` owns the Flow toolbar, inline drafts, selection and keyboard routing.
-`map/canvas.rs` draws and
-hit-tests nodes and drop targets. `flow.rs` retains the read-only heading view.
+`map/canvas.rs` caches map geometry and draws and hit-tests topics and drop
+targets. `map/camera.rs` controls pan, zoom and the free drag preview.
+`map/connections.rs` clips and hit-tests dashed arrows. `map/inspector.rs`
+owns the style, link and export controls. `flow.rs` retains the read-only
+heading view.
 The suite hands file choices and discard checks to the Windows desktop bridge.
 
 Drawing latency counters live in `src/application/drawing_performance.rs`, outside

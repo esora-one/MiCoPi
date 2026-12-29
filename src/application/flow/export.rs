@@ -81,6 +81,28 @@ fn guard(path: &Path, overwrite: bool) -> Result<(), ActionError> {
     Ok(())
 }
 
+fn frame(rects: &[Rect], links: &[diagram::Connection]) -> Rect {
+    let bounds = diagram::bounds(rects, links).expand(MARGIN);
+    Rect::from_min_max(bounds.min.floor(), bounds.max.ceil())
+}
+
+impl Flow {
+    /// Report the exact export size for the desktop before opening the chooser.
+    pub fn export_dimensions(&self, scale: u32) -> (u32, u32, bool) {
+        let items = layout::visible(self.tree());
+        let rects = diagram::rects(&items);
+        let links = diagram::connections(self.tree(), &items, &rects);
+        let r = frame(&rects, &links);
+        let w = (r.width() as u32).saturating_mul(scale);
+        let h = (r.height() as u32).saturating_mul(scale);
+        (w, h, png_fits(w, h))
+    }
+}
+
+fn png_fits(w: u32, h: u32) -> bool {
+    w.max(h) <= MAX_SIDE && u64::from(w) * u64::from(h) <= MAX_PIXELS
+}
+
 pub(super) fn write(flow: &Flow, args: &Value) -> ActionResult {
     let path = Path::new(args["path"].as_str().unwrap());
     let format = format(path, args)?;
@@ -92,7 +114,7 @@ pub(super) fn write(flow: &Flow, args: &Value) -> ActionResult {
     let width = scene.area.width() as u32 * scale;
     let height = scene.area.height() as u32 * scale;
     let bytes = if format == "png" {
-        if width.max(height) > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS {
+        if !png_fits(width, height) {
             return Err(ActionError::new("flow_export_size","PNG exceeds 16384 pixels per side or 16 megapixels. Reduce the scale or export SVG."));
         }
         raster::png(&scene, width, height, scale as f32)?
@@ -141,8 +163,7 @@ impl<'a> Scene<'a> {
         let items = layout::visible(tree);
         let rects = diagram::rects(&items);
         let links = diagram::connections(tree, &items, &rects);
-        let bounds = diagram::bounds(&rects, &links).expand(MARGIN);
-        let area = Rect::from_min_max(bounds.min.floor(), bounds.max.ceil());
+        let area = frame(&rects, &links);
         let mut elements = Vec::new();
         for (i, t) in items.iter().enumerate().skip(1) {
             elements.push(Element::Curve {

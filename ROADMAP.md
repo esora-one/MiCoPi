@@ -48,8 +48,10 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 - [x] **2d. [Flow publishing](docs/flow.md#publishing).** The registered export
   action renders all visible topics and connections as PNG and SVG. Exercise
   folded branches, Unicode text and export isolation from document history.
-- [ ] **2e. Flow design controls.** Style and move topics, create and edit links
-  on the canvas, and publish either format through the desktop file chooser.
+- [x] **2e. [Flow design controls](docs/flow.md).** Style and move topics,
+  create and edit links on the canvas, and publish either format through the
+  desktop file chooser. Verify native Windows dialogs and physical display
+  scaling separately from automated keyboard and pointer checks.
 - [ ] **2f. Flow references.** Allow groups, images and drawing references.
   Flow topics must never execute workflow nodes or alter image composition.
 - [ ] **3. Note.** Start with source editing, headings, outline navigation,

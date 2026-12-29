@@ -189,6 +189,7 @@ pub fn at([a, b, c, d]: [Pos2; 4], t: f32) -> Pos2 {
         .to_pos2()
 }
 
+#[derive(Clone, Copy)]
 pub struct Connection {
     pub index: usize,
     pub curve: [Pos2; 4],
@@ -206,50 +207,128 @@ impl Connection {
     }
 }
 
-fn connection(index: usize, link: &Link, a: Rect, b: Rect) -> Connection {
+// A bounded spatial index keeps routing independent of the canvas zoom and
+// avoids scanning every topic at every sample of a long link.
+#[derive(Default)]
+struct Obstacles(HashMap<(i32, i32), Vec<Rect>>);
+
+impl Obstacles {
+    fn cells(r: Rect) -> impl Iterator<Item = (i32, i32)> {
+        let cell = |v: f32| (v / 128.).floor() as i32;
+        (cell(r.left())..=cell(r.right()))
+            .flat_map(move |x| (cell(r.top())..=cell(r.bottom())).map(move |y| (x, y)))
+    }
+    fn add(&mut self, r: Rect) {
+        for key in Self::cells(r) {
+            self.0.entry(key).or_default().push(r);
+        }
+    }
+    fn intersects(&self, r: Rect) -> bool {
+        Self::cells(r).any(|key| {
+            self.0
+                .get(&key)
+                .is_some_and(|rs| rs.iter().any(|other| r.intersects(*other)))
+        })
+    }
+}
+
+fn route(index: usize, link: &Link, a: Rect, b: Rect, obstacles: &Obstacles) -> Connection {
     let delta = b.center() - a.center();
-    // Opposite directions use opposite sides, even between siblings.
-    let axis = if delta.x.abs() > delta.y.abs() * 1.7 {
+    let horizontal = delta.x.abs() > delta.y.abs() * 1.7;
+    // Reverse links start on opposite sides. If the preferred side is
+    // blocked, try the gap between the endpoints and several shorter or
+    // wider arcs. Never change document geometry to create a route.
+    let axis = if horizontal {
         vec2(0., if delta.x >= 0. { -1. } else { 1. })
     } else {
         vec2(if delta.y >= 0. { 1. } else { -1. }, 0.)
     };
-    let start = a.center() + axis * a.size() * 0.5;
-    let end = b.center() + axis * b.size() * 0.5;
-    let arc = (delta.length() * 0.23 + 44.).clamp(64., 200.);
-    let bend = axis * arc;
-    let along = axis.rot90();
-    let extent = ((end - start).dot(axis)).max(0.);
-    let curve = [
-        start,
-        start + bend + axis * extent,
-        end + bend + axis * (extent - (end - start).dot(axis)),
-        end,
-    ];
-    let arrow = [
-        end,
-        end + axis * 10. + along * 4.8,
-        end + axis * 10. - along * 4.8,
-    ];
-    let label = (!link.label.is_empty()).then(|| {
-        let width = link
-            .label
-            .chars()
-            .map(|c| if c.is_ascii() { 7.5 } else { 13. })
-            .sum::<f32>();
-        Rect::from_center_size(at(curve, 0.5), vec2((width + 24.).clamp(42., 210.), 24.))
-    });
-    Connection {
-        index,
-        curve,
-        arrow,
-        label,
+    let width = link
+        .label
+        .chars()
+        .map(|c| if c.is_ascii() { 7.5 } else { 13. })
+        .sum::<f32>();
+    let size = vec2((width + 24.).clamp(42., 210.), 24.);
+    let bend = (delta.length() * 0.23 + 44.).clamp(64., 200.);
+    let mut best = None;
+    let mut cost = usize::MAX;
+    for factor in [1_f32, 0., 0.55, -1., 1.8, -1.8] {
+        let (curve, incoming) = if factor == 0. {
+            let forward = if horizontal {
+                vec2(delta.x.signum(), 0.)
+            } else {
+                vec2(0., delta.y.signum())
+            };
+            let offset = axis * a.size().min(b.size()) * if horizontal { 0.12 } else { 0.23 };
+            let start = a.center() + forward * a.size() * 0.5 + offset;
+            let end = b.center() - forward * b.size() * 0.5 + offset;
+            let gap = (end - start).dot(forward);
+            if gap < 26. {
+                continue;
+            }
+            let d = forward * gap * 0.48;
+            ([start, start + d, end - d, end], -forward)
+        } else {
+            let out = axis * factor.signum();
+            let start = a.center() + out * a.size() * 0.5;
+            let end = b.center() + out * b.size() * 0.5;
+            let depth = (end - start).dot(out);
+            let d = out * (bend * factor.abs() + depth.max(0.));
+            ([start, start + d, end + d - out * depth, end], out)
+        };
+        let side = incoming.rot90() * 4.8;
+        let tip = curve[3];
+        let base = tip + incoming * 10.;
+        let arrow = [tip, base + side, base - side];
+        let mut label = None;
+        let mut score = 0;
+        if !link.label.is_empty() {
+            for t in [0.5, 0.36, 0.64] {
+                let r = Rect::from_center_size(at(curve, t), size);
+                label = Some(r);
+                if !obstacles.intersects(r.expand(4.)) {
+                    break;
+                }
+                label = None;
+            }
+            if label.is_none() {
+                score += 100;
+                label = Some(Rect::from_center_size(at(curve, 0.5), size));
+            }
+        }
+        let samples = (delta.length() / 16.).clamp(12., 64.) as usize;
+        for i in 1..samples {
+            let p = at(curve, i as f32 / samples as f32);
+            if obstacles.intersects(Rect::from_min_max(p, p)) {
+                score += 1;
+            }
+            if score >= cost {
+                break;
+            }
+        }
+        if score < cost {
+            best = Some(Connection {
+                index,
+                curve,
+                arrow,
+                label,
+            });
+            cost = score;
+            if cost == 0 {
+                break;
+            }
+        }
     }
+    best.expect("the first arc always supplies a route")
 }
 
 pub fn connections(tree: &Tree, items: &[Topic], rects: &[Rect]) -> Vec<Connection> {
     if tree.links().is_empty() {
         return Vec::new();
+    }
+    let mut blockers = Obstacles::default();
+    for &r in rects {
+        blockers.add(r);
     }
     let visible: HashMap<_, _> = items.iter().enumerate().map(|(i, t)| (t.id, i)).collect();
     tree.links()
@@ -258,7 +337,11 @@ pub fn connections(tree: &Tree, items: &[Topic], rects: &[Rect]) -> Vec<Connecti
         .filter_map(|(i, link)| {
             let a = rects[*visible.get(&link.from)?];
             let b = rects[*visible.get(&link.to)?];
-            Some(connection(i, link, a, b))
+            let edge = route(i, link, a, b, &blockers);
+            if let Some(label) = edge.label {
+                blockers.add(label);
+            }
+            Some(edge)
         })
         .collect()
 }

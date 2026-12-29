@@ -303,6 +303,14 @@ impl Native {
             )
         }
     }
+    pub fn flow_export_dialog(&self, svg: bool) -> Option<PathBuf> {
+        let (name, filter, extension) = if svg {
+            ("Mind Map.svg", "SVG\0*.svg\0\0", "svg")
+        } else {
+            ("Mind Map.png", "PNG\0*.png\0\0", "png")
+        };
+        unsafe { super::file_dialog_custom(self.hwnd, true, name, filter, extension) }
+    }
     pub fn markdown_dialog(&self) -> Option<PathBuf> {
         unsafe {
             super::file_dialog_custom(self.hwnd, false, "", "Markdown\0*.md;*.markdown\0\0", "md")

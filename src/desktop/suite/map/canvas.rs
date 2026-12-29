@@ -1,5 +1,32 @@
 use super::*;
 use layout::Topic;
+use std::sync::Arc;
+
+// Map-space geometry is stable across pan, zoom and inspector changes. Keep
+// its routing index out of the steady frame path, including during a drag.
+pub(super) struct Plot {
+    revision: u64,
+    items: Vec<Topic>,
+    rects: Vec<Rect>,
+    links: Vec<diagram::Connection>,
+    bounds: Rect,
+}
+
+impl Plot {
+    fn build(tree: &Tree, revision: u64) -> Arc<Self> {
+        let items = layout::visible(tree);
+        let rects = diagram::rects(&items);
+        let links = diagram::connections(tree, &items, &rects);
+        let bounds = diagram::bounds(&rects, &links);
+        Arc::new(Self {
+            revision,
+            items,
+            rects,
+            links,
+            bounds,
+        })
+    }
+}
 
 struct DropSite {
     target: usize,
@@ -38,20 +65,6 @@ fn drop_site(items: &[Topic], rects: &[Rect], pointer: Pos2, source: u32) -> Opt
     })
 }
 
-fn color(c: &theme::Colors, branch: u32) -> Color32 {
-    let tint = match branch % 5 {
-        1 | 2 => c.accent,
-        0 => theme::rgb(0x71c8b5),
-        3 => c.blush,
-        _ => theme::rgb(0x8dbbf0),
-    };
-    if c.dark {
-        tint
-    } else {
-        tint.lerp_to_gamma(c.text, 0.28)
-    }
-}
-
 // Keep the full label and insertion line visible, including near a viewport
 // edge. A crowded map may have no room left for a floating label.
 fn drag_label(area: Rect, pointer: Pos2, target: Rect, size: Vec2, gap: f32) -> Option<Rect> {
@@ -70,10 +83,9 @@ fn drag_label(area: Rect, pointer: Pos2, target: Rect, size: Vec2, gap: f32) -> 
     .find(|r| !r.intersects(target.expand(gap * 0.9)))
 }
 
-fn connector(p: &Painter, from: Pos2, to: Pos2, stroke: Stroke) {
-    let bend = vec2((to.x - from.x) * 0.55, 0.);
+fn connector(p: &Painter, curve: [Pos2; 4], stroke: Stroke) {
     p.add(egui::epaint::CubicBezierShape::from_points_stroke(
-        [from, from + bend, to - bend, to],
+        curve,
         false,
         Color32::TRANSPARENT,
         stroke,
@@ -121,103 +133,14 @@ fn dot_grid(p: &Painter, area: Rect, origin: Pos2, step: f32, c: &theme::Colors)
     }
 }
 
-impl View {
-    fn geometry(
-        &mut self,
-        ui: &Ui,
-        area: Rect,
-        bg: &Response,
-        items: &[Topic],
-        a: &Appearance,
-    ) -> (Vec<Rect>, f32) {
-        let fs = a.font_size;
-        // Preserve readable text on smaller screens by narrowing columns
-        // and letting long labels wrap before scaling down the entire map.
-        let width = (area.width() / fs / 7.).clamp(9.4, 12.6);
-        let gap = (width - 8.1).max(2.8);
-        let size = vec2(fs * width, (fs * 3.4).max(a.control_height * 1.4));
-        let step = size + vec2(fs * gap, fs * 1.65);
-        let mut bounds = Rect::NOTHING;
-        let mut rects: Vec<_> = items
-            .iter()
-            .map(|t| {
-                let scale = if t.id == ROOT { 1.13 } else { 1. };
-                let rect = Rect::from_center_size(
-                    pos2(t.column as f32 * step.x, t.row * step.y),
-                    size * scale,
-                );
-                bounds = bounds.union(rect);
-                rect
-            })
-            .collect();
-        let fit = (area.size() / (bounds.size() + Vec2::splat(fs * 5.)))
-            .min_elem()
-            .clamp(0.001, 1.15);
-        let zoom = self.zoom.get_or_insert(fit);
-        if self.draft.is_none() && self.drag.is_none() && ui.is_enabled() {
-            if bg.dragged() {
-                self.pan += bg.drag_delta();
-            }
-            if let Some(pointer) = ui
-                .input(|i| i.pointer.hover_pos())
-                .filter(|p| area.contains(*p))
-            {
-                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-                let next = (*zoom * (scroll * 0.003).exp()).clamp(fit.min(0.2), 3.);
-                self.pan += (pointer - area.center() - self.pan) * (1. - next / *zoom);
-                *zoom = next;
-            }
-        }
-        // Allow a branch to cross the edge of a map larger than the viewport.
-        if self.drag.is_some() && ui.is_enabled() {
-            if let Some(pos) = ui
-                .input(|i| i.pointer.hover_pos().filter(|_| i.pointer.primary_down()))
-                .filter(|p| area.contains(*p))
-            {
-                let edge = (fs * 2.).min(area.size().min_elem() * 0.2);
-                let safe = area.shrink(edge);
-                let shift = safe.clamp(pos) - pos;
-                if shift != Vec2::ZERO {
-                    self.pan += shift * ui.input(|i| i.stable_dt.min(0.05)) * 18.;
-                    ui.ctx().request_repaint();
-                }
-            }
-        }
-        if self.reveal && self.draft.is_some() {
-            *zoom = zoom.max(0.85);
-        }
-        let z = *zoom;
-        let center = bounds.center();
-        let origin = area.center() + self.pan;
-        for rect in &mut rects {
-            *rect = Rect::from_center_size(origin + (rect.center() - center) * z, rect.size() * z);
-        }
-        if self.reveal {
-            self.reveal = false;
-            let focus = self.draft.as_ref().map_or(self.selected, |d| d.id);
-            if let Some(i) = items.iter().position(|t| t.id == focus) {
-                let safe = area.shrink(fs * 1.6);
-                let node = rects[i];
-                let axis = |min: f32, max: f32, lo: f32, hi: f32| {
-                    if max - min > hi - lo {
-                        (hi + lo - min - max) * 0.5
-                    } else {
-                        (lo - min).max(0.) + (hi - max).min(0.)
-                    }
-                };
-                let delta = vec2(
-                    axis(node.left(), node.right(), safe.left(), safe.right()),
-                    axis(node.top(), node.bottom(), safe.top(), safe.bottom()),
-                );
-                self.pan += delta;
-                for rect in &mut rects {
-                    *rect = rect.translate(delta);
-                }
-            }
-        }
-        (rects, z)
-    }
+fn displayed<'a>(draft: &'a Option<Draft>, flow: &'a Flow) -> &'a Tree {
+    draft
+        .as_ref()
+        .and_then(|d| d.insertion.as_ref().map(|(_, t)| t))
+        .unwrap_or(flow.tree())
+}
 
+impl View {
     pub(super) fn canvas(
         &mut self,
         ui: &mut Ui,
@@ -231,22 +154,36 @@ impl View {
             ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
         let p = ui.painter_at(area);
         p.rect_filled(area, a.corner_radius, c.stage);
-        let projected = self
-            .draft
-            .as_ref()
-            .and_then(|d| d.insertion.as_ref().map(|(_, t)| t));
-        let items = layout::arrange(projected.unwrap_or(flow.tree()), self.balanced);
+        let plot =
+            if let Some((_, preview)) = self.draft.as_ref().and_then(|d| d.insertion.as_ref()) {
+                Plot::build(preview, flow.revision())
+            } else {
+                if self
+                    .plot
+                    .as_ref()
+                    .is_none_or(|p| p.revision != flow.revision())
+                {
+                    self.plot = Some(Plot::build(flow.tree(), flow.revision()));
+                }
+                Arc::clone(self.plot.as_ref().unwrap())
+            };
+        let items = plot.items.as_slice();
         if !items.iter().any(|t| t.id == self.selected) {
             self.selected = ROOT;
         }
-        let (rects, z) = self.geometry(ui, area, &bg, &items, a);
-        let fs = a.font_size * z;
+        let palette = inspector::palette(c);
+        let transform = self.geometry(ui, area, &bg, items, &plot.rects, plot.bounds, a);
+        let z = transform.scaling;
+        let mut map_rects = std::borrow::Cow::Borrowed(plot.rects.as_slice());
+        let mut links = std::borrow::Cow::Borrowed(plot.links.as_slice());
+        if self.drag.as_ref().is_some_and(|d| d.free.is_some()) {
+            self.preview_position(ui, area, z, flow.tree(), items, map_rects.to_mut(), cmd);
+            links = std::borrow::Cow::Owned(diagram::connections(flow.tree(), items, &map_rects));
+        }
+        let tree = displayed(&self.draft, flow);
+        let rects: Vec<_> = map_rects.iter().map(|&r| transform.mul_rect(r)).collect();
+        let fs = layout::FONT * z;
         dot_grid(&p, area, area.center() + self.pan, fs * 1.7, c);
-        let tree = self
-            .draft
-            .as_ref()
-            .and_then(|d| d.insertion.as_ref().map(|(_, t)| t))
-            .unwrap_or(flow.tree());
         let active = self.draft.as_ref().map_or(self.selected, |d| d.id);
         let mut edit_rect = None;
         for (i, t) in items.iter().enumerate().skip(1) {
@@ -255,17 +192,29 @@ impl View {
             if !area.intersects(from.union(to)) {
                 continue;
             }
-            let dir = t.column.signum() as f32;
-            let ink = color(c, t.branch);
-            let start = from.center() + vec2(dir * from.width() * 0.5, 0.);
-            let end = to.center() - vec2(dir * to.width() * 0.5, 0.);
             let line = if t.column.abs() == 1 { 2.35 } else { 1.6 };
             connector(
                 &p,
-                start,
-                end,
-                Stroke::new((line * z).max(0.65), ink.lerp_to_gamma(c.stage, 0.20)),
+                diagram::branch(from, to),
+                Stroke::new(
+                    (line * z).max(0.65),
+                    palette.branch_line(t, &tree.nodes()[t.source].style),
+                ),
             );
+        }
+        self.draw_links(ui, &p, &bg, tree, &links, transform, &rects, palette, cmd);
+        if let Some((from, _)) = self.linking {
+            if let Some(source) = items.iter().position(|t| t.id == from) {
+                if let Some(pointer) = ui
+                    .input(|i| i.pointer.hover_pos())
+                    .filter(|p| area.contains(*p))
+                {
+                    let start = rects[source].center();
+                    p.line_segment([start, pointer], Stroke::new(1.7_f32, c.accent_text));
+                    p.circle_filled(pointer, 3., c.accent_text);
+                    ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+                }
+            }
         }
         for (i, t) in items.iter().enumerate() {
             let r = rects[i];
@@ -276,18 +225,40 @@ impl View {
             let node = &tree.nodes()[t.source];
             let hit = ui.interact(r.intersect(area), id, Sense::click_and_drag());
             if ui.is_enabled() && self.draft.is_none() {
-                if hit.double_clicked() {
-                    self.selected = t.id;
-                    *cmd = Some(Command::Rename);
-                } else if hit.clicked() {
-                    *cmd = Some(Command::Select(t.id));
-                }
-                if hit.drag_started_by(PointerButton::Primary) && t.id != ROOT {
-                    self.selected = t.id;
-                    self.drag = Some(Drag {
-                        source: t.id,
-                        revision: flow.revision(),
-                    });
+                if let Some((from, rev)) = self.linking {
+                    if hit.clicked() {
+                        *cmd = Some(if t.id == from {
+                            Command::Cancel
+                        } else {
+                            Command::Link(from, t.id, rev)
+                        });
+                    }
+                } else {
+                    if hit.double_clicked() {
+                        self.selected = t.id;
+                        *cmd = Some(Command::Rename);
+                    } else if hit.clicked() {
+                        *cmd = Some(Command::Select(t.id));
+                    }
+                    if hit.drag_started_by(PointerButton::Primary) {
+                        let free = ui.input(|i| {
+                            (self.layout == MapLayout::Free && !i.modifiers.shift).then(|| {
+                                FreeDrag {
+                                    press: i.pointer.press_origin().unwrap_or(r.center()),
+                                    pan: self.pan,
+                                    branch: i.modifiers.command || i.modifiers.ctrl,
+                                }
+                            })
+                        });
+                        if t.id != ROOT || free.is_some() {
+                            self.selected = t.id;
+                            self.drag = Some(Drag {
+                                source: t.id,
+                                revision: flow.revision(),
+                                free,
+                            });
+                        }
+                    }
                 }
                 if self.drag.is_none() && hit.hovered() {
                     hit.clone()
@@ -295,30 +266,21 @@ impl View {
                         .on_hover_cursor(CursorIcon::PointingHand);
                 }
             }
-            let root = t.id == ROOT;
-            let major = t.column.abs() == 1;
-            let ink = color(c, t.branch);
-            let selected = t.id == active;
-            let fill = if root {
-                c.tint(if c.dark { 0.39 } else { 0.46 })
-            } else if major {
-                c.panel.lerp_to_gamma(ink, if c.dark { 0.20 } else { 0.16 })
-            } else if hit.hovered() {
-                c.raised
+            let paint = palette.topic(t, &node.style);
+            let ink = paint.stroke;
+            let selected = t.id == active || (hit.hovered() && self.linking.is_some());
+            let fill = if hit.hovered() && !selected {
+                paint.fill.lerp_to_gamma(c.text, 0.06)
             } else {
-                c.panel
+                paint.fill
             };
-            let edge = if root || major {
-                ink.lerp_to_gamma(fill, 0.18)
-            } else {
-                ink.lerp_to_gamma(fill, 0.62)
-            };
-            let radius = (a.corner_radius * z + fs * 0.25).min(r.height() * 0.44);
+            let edge = paint.stroke;
+            let radius = paint.radius * z;
             if selected {
                 p.rect_stroke(
                     r.expand(3. * z),
                     radius + 2.,
-                    Stroke::new((1.7 * z).max(0.8), ink),
+                    Stroke::new((1.7 * z).max(0.8), c.accent_text),
                     StrokeKind::Outside,
                 );
             }
@@ -337,13 +299,17 @@ impl View {
                     &p,
                     r,
                     &node.text,
-                    if root { fs * 1.1 } else { fs },
-                    c.text,
-                    root || major,
+                    paint.font * z,
+                    paint.text,
+                    paint.bold,
                 );
             }
             if tree.has_children(t.source) && fs >= 7. {
-                let side = if t.column < 0 { -1. } else { 1. };
+                let side = if r.center().x < rects[0].center().x {
+                    -1.
+                } else {
+                    1.
+                };
                 let center = r.center() + vec2(side * (r.width() * 0.5 + fs * 0.85), 0.);
                 let fold = Rect::from_center_size(center, Vec2::splat(fs * 1.35));
                 if fold.intersects(area) {
@@ -385,11 +351,11 @@ impl View {
                 c.muted,
             );
         }
-        if let Some(drag) = &self.drag {
+        if let Some(drag) = self.drag.as_ref().filter(|d| d.free.is_none()) {
             let pointer = ui
                 .input(|i| i.pointer.interact_pos())
                 .filter(|p| area.contains(*p));
-            let site = pointer.and_then(|pos| drop_site(&items, &rects, pos, drag.source));
+            let site = pointer.and_then(|pos| drop_site(items, &rects, pos, drag.source));
             let valid = site.as_ref().is_some_and(|s| s.valid);
             ui.ctx().set_cursor_icon(if valid {
                 CursorIcon::Grabbing

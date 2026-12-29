@@ -218,6 +218,35 @@ impl Studio {
                 return;
             }
             New => ("flow.new", json!({"discard":true})),
+            Export {
+                svg,
+                scale,
+                dark,
+                transparent,
+            } => {
+                let Some(path) = self
+                    .editor
+                    .native
+                    .as_ref()
+                    .and_then(|n| n.flow_export_dialog(svg))
+                else {
+                    return;
+                };
+                let Some(name) = path.to_str() else {
+                    self.suite.map.error = Some("Choose a .png or .svg file.".into());
+                    return;
+                };
+                self.suite.map.execute(
+                    &mut self.editor.session,
+                    "flow.export",
+                    json!({
+                        "path":name,"format":if svg {"svg"} else {"png"},"scale":scale,
+                        "theme":if dark {"graphite"} else {"paper"},"transparent":transparent,
+                        "overwrite":path.exists()
+                    }),
+                );
+                return;
+            }
             Open | SaveAs => {
                 let Some(path) = self
                     .editor

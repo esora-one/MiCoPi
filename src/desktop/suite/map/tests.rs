@@ -8,6 +8,7 @@ struct Harness {
     size: Vec2,
     now: f64,
     request: Option<FileCommand>,
+    modifiers: Modifiers,
 }
 
 fn locate(shape: &Shape, text: &str) -> Option<Pos2> {
@@ -40,6 +41,7 @@ impl Harness {
             size: vec2(1280., 760.),
             now: 0.,
             request: None,
+            modifiers: Modifiers::NONE,
         };
         h.frame(vec![]);
         h
@@ -53,6 +55,7 @@ impl Harness {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
                 time: Some(self.now),
                 focused: true,
+                modifiers: self.modifiers,
                 events,
                 ..Default::default()
             },
@@ -358,4 +361,257 @@ fn flow_branch_identity_follows_reordered_topics_and_inherits_a_new_parent() {
     let nested = ids(&h);
     assert_eq!(nested[&2], nested[&4]);
     assert_eq!(nested[&3], nested[&4]);
+}
+
+impl Harness {
+    fn control(&mut self, label: &str) {
+        let at = self.position(&crate::i18n::text(label));
+        self.click(at);
+        self.frame(vec![]);
+    }
+
+    fn center(&self, id: u32) -> Position {
+        self.session
+            .flow()
+            .tree()
+            .node(id)
+            .unwrap()
+            .position
+            .unwrap()
+    }
+}
+
+#[test]
+fn free_drag_tracks_pointer_without_changing_tree_or_jumping_on_release() {
+    let mut h = Harness::new();
+    h.import("# Script\n## Alpha\n### Leaf\n## Beta");
+    h.control("Free");
+    assert_eq!(h.session.flow().tree().layout(), MapLayout::Free);
+    let at = h.center(2);
+    let child = h.center(3);
+    let beta = h.position("Beta");
+    let start = h.position("Alpha");
+    let to = start + vec2(-36., 110.);
+    let before = h.session.flow().revision();
+    h.frame(vec![Event::PointerMoved(start), press(start, true)]);
+    h.frame(vec![Event::PointerMoved(start.lerp(to, 0.3))]);
+    h.frame(vec![Event::PointerMoved(to)]);
+    assert!(h.view.drag.as_ref().is_some_and(|d| d.free.is_some()));
+    assert_eq!(h.session.flow().revision(), before);
+    assert!(h.position("Alpha").distance(to) < 2.);
+    assert_eq!(h.center(2), at);
+    h.frame(vec![press(to, false)]);
+    assert!(h.position("Alpha").distance(to) < 2.);
+    assert!(h.position("Beta").distance(beta) < 2.);
+    assert_eq!(h.session.flow().revision(), before + 1);
+    assert_eq!(h.center(3), child);
+    assert_eq!(h.order(), [1, 2, 3, 4]);
+    h.shortcut(Key::Z, Modifiers::COMMAND);
+    assert_eq!(h.center(2), at);
+    h.shortcut(Key::Y, Modifiers::COMMAND);
+    assert!(h.position("Alpha").distance(to) < 2.);
+    let old = h.center(2);
+    let press_at = h.position("Alpha");
+    let end = press_at + vec2(65., 35.);
+    h.modifiers = Modifiers::CTRL;
+    h.frame(vec![Event::PointerMoved(press_at), press(press_at, true)]);
+    h.frame(vec![Event::PointerMoved(end)]);
+    h.frame(vec![press(end, false)]);
+    h.modifiers = Modifiers::NONE;
+    assert_ne!(h.center(2), old);
+    assert_eq!(h.center(2).x - old.x, h.center(3).x - child.x);
+    assert_eq!(h.center(2).y - old.y, h.center(3).y - child.y);
+    h.modifiers = Modifiers::SHIFT;
+    h.drag("Alpha", "Beta", 0.);
+    h.modifiers = Modifiers::NONE;
+    assert_eq!(h.order(), [1, 4, 2, 3]);
+    assert_eq!(h.session.flow().tree().node(2).unwrap().parent, Some(4));
+}
+
+#[test]
+fn free_drag_cancel_and_concurrent_edit_never_publish_the_preview() {
+    let mut h = Harness::new();
+    h.import("# Link\n## Side");
+    h.control("Free");
+    let at = h.center(ROOT);
+    for changed in [false, true] {
+        let start = h.position("Link");
+        let end = start + vec2(40., 70.);
+        h.frame(vec![Event::PointerMoved(start), press(start, true)]);
+        h.frame(vec![Event::PointerMoved(end)]);
+        assert!(h.view.drag.is_some());
+        if changed {
+            h.session
+                .apply(Request::new(
+                    "flow.node.rename",
+                    json!({"id":2,"text":"Changed"}),
+                ))
+                .unwrap();
+        } else {
+            h.key(Key::Escape);
+        }
+        h.frame(vec![press(end, false)]);
+        assert!(h.view.drag.is_none());
+        assert_eq!(h.center(ROOT), at);
+    }
+    assert!(h.view.error.is_some());
+}
+
+#[test]
+fn style_fields_link_creation_label_edit_and_unlink_use_session_history() {
+    let mut h = Harness::new();
+    h.import("# Root\n## Scene\n## Cast");
+    let scene = h.position("Scene");
+    h.click(scene);
+    h.control("Style");
+    h.control("Pill");
+    h.control("Large");
+    let style = &h.session.flow().tree().node(2).unwrap().style;
+    assert_eq!(style.shape, crate::engine::flow::Shape::Pill);
+    assert_eq!(style.size, crate::engine::flow::Size::Large);
+    let hex = h.position("#RRGGBB");
+    let before = h.session.flow().revision();
+    h.click(hex);
+    h.frame(vec![Event::Text("#392072".into())]);
+    h.key(Key::Enter);
+    assert_eq!(h.session.flow().revision(), before + 1);
+    assert_eq!(
+        h.session
+            .flow()
+            .tree()
+            .node(2)
+            .unwrap()
+            .style
+            .fill
+            .as_deref(),
+        Some("#392072")
+    );
+    h.control("Connect");
+    assert!(h.view.linking.is_some());
+    let cast = h.position("Cast");
+    h.click(cast);
+    let edge = &h.session.flow().tree().links()[0];
+    assert_eq!((edge.from, edge.to), (2, 3));
+    let field = h.position(&crate::i18n::text("Optional label"));
+    h.click(field);
+    h.frame(vec![Event::Text("参照".into())]);
+    h.key(Key::Enter);
+    assert_eq!(h.session.flow().tree().links()[0].label, "参照");
+    h.control("Links");
+    assert!(h.view.inspector.panel.is_none());
+    let label = h.position("参照");
+    h.click(label);
+    assert!(h.view.inspector.panel == Some(Panel::Links));
+    h.control("Remove link");
+    assert!(h.session.flow().tree().links().is_empty());
+    assert_eq!(h.order(), [1, 2, 3]);
+    h.shortcut(Key::Z, Modifiers::COMMAND);
+    assert_eq!(h.session.flow().tree().links()[0].label, "参照");
+}
+
+#[test]
+fn export_panel_reports_real_size_and_requests_native_paths_without_edits() {
+    let mut h = Harness::new();
+    h.import("# Export\n## Alpha\n## Beta");
+    let before = h.session.flow().revision();
+    h.shortcut(Key::E, Modifiers::COMMAND);
+    let (w, hgt, fits) = h.session.flow().export_dimensions(2);
+    assert!(fits);
+    h.position(&format!("{w} × {hgt} px"));
+    h.control("Export PNG…");
+    assert!(matches!(
+        h.request.take(),
+        Some(FileCommand::Export {
+            svg: false,
+            scale: 2,
+            dark: false,
+            transparent: false
+        })
+    ));
+    h.control("SVG");
+    h.control("3×");
+    h.control("Graphite");
+    h.control("Transparent background");
+    h.control("Export SVG…");
+    assert!(matches!(
+        h.request.take(),
+        Some(FileCommand::Export {
+            svg: true,
+            scale: 3,
+            dark: true,
+            transparent: true
+        })
+    ));
+    assert_eq!(h.session.flow().revision(), before);
+}
+
+#[test]
+fn pending_inspector_input_saves_before_focus_loss_and_rejects_stale_labels() {
+    let mut h = Harness::new();
+    h.import("# Board\n## One\n## Two");
+    h.control("Style");
+    let field = h.position("#RRGGBB");
+    h.click(field);
+    h.frame(vec![Event::Text("#ff7700".into())]);
+    assert!(h.view.has_draft());
+    h.shortcut(Key::S, Modifiers::COMMAND);
+    assert!(matches!(h.request.take(), Some(FileCommand::SaveAs)));
+    assert_eq!(
+        h.session
+            .flow()
+            .tree()
+            .node(ROOT)
+            .unwrap()
+            .style
+            .fill
+            .as_deref(),
+        Some("#FF7700")
+    );
+    assert!(!h.view.has_draft());
+    h.control("Connect");
+    let target = h.position("Two");
+    h.click(target);
+    let label = h.position(&crate::i18n::text("Optional label"));
+    h.click(label);
+    h.frame(vec![Event::Text("My draft".into())]);
+    assert!(h.view.has_draft());
+    h.session
+        .apply(Request::new(
+            "flow.link.edit",
+            json!({"id":1,"target":3,"label":"Outside"}),
+        ))
+        .unwrap();
+    h.frame(vec![]);
+    assert!(h.view.has_draft());
+    assert!(!h.view.finish(&mut h.session));
+    assert_eq!(h.session.flow().tree().links()[0].label, "Outside");
+    h.key(Key::Escape);
+    assert!(!h.view.has_draft());
+    assert_eq!(h.session.flow().tree().links()[0].label, "Outside");
+}
+
+#[test]
+fn narrow_style_inspector_focuses_the_selection_until_fit_and_reuses_geometry() {
+    let mut h = Harness::new();
+    h.size = vec2(660., 540.);
+    h.import("# Art\n## Left\n### Alpha\n## Right\n### Beta");
+    h.control("Free");
+    let topic = h.position("Alpha");
+    h.click(topic);
+    let cache = h.view.plot.as_ref().unwrap().clone();
+    h.control("Style");
+    assert!(h.view.zoom.unwrap() >= 0.89);
+    let selected = h.position("Alpha");
+    assert!((selected.x - 210.).abs() < 28.);
+    h.control("Fit to Window");
+    assert!(h.view.zoom.unwrap() < 0.5);
+    assert!(std::sync::Arc::ptr_eq(
+        &cache,
+        h.view.plot.as_ref().unwrap()
+    ));
+    h.control("Rectangle");
+    assert!(!std::sync::Arc::ptr_eq(
+        &cache,
+        h.view.plot.as_ref().unwrap()
+    ));
 }

@@ -5,6 +5,7 @@ Leaves output under target/test-output/runtime-smoke for inspection.
 """
 import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -352,10 +353,29 @@ def main():
                 assert topic["dirty"] and topic["can_undo"]
                 current = call("context.read", dict(resources=["workbench.flow"]))["result"]
                 assert current["resources"]["workbench.flow"]["value"]["nodes"][-1]["text"] == "港の灯り"
+                child = topic["node_id"]
+                call("flow.layout", dict(layout="free"))
+                call("flow.node.style", dict(id=child, style=dict(shape="pill", fill="#B3DFDA")))
+                call("flow.node.position", dict(id=child, x=280, y=-60))
+                call("flow.link.add", dict(id=1, target=child, label="Arrival"))
                 saved = call("flow.save", dict(path=str(output / "attached.micoflow")))["result"]
-                assert not saved["dirty"]
+                assert not saved["dirty"] and saved["link_count"] == 1
+                snapshot = call("flow.state", {})["result"]
+                assert snapshot["nodes"][-1]["position"] == dict(x=280, y=-60)
+                assert snapshot["nodes"][-1]["style"]["shape"] == "pill"
+                for ext in ("svg", "png"):
+                    path = output / f"attached.{ext}"
+                    receipt = call("flow.export", dict(path=str(path),
+                                   expected_flow_revision=saved["flow_revision"]))["result"]
+                    assert receipt["format"] == ext and receipt["link_count"] == 1
+                    assert hashlib.sha256(path.read_bytes()).hexdigest() == receipt["sha256"]
+                assert call("flow.state", {})["result"] == snapshot
             if dest == "note":
+                for _ in range(4):
+                    call("flow.undo", {})
                 assert call("flow.undo", {})["result"]["node_count"] == 1
+                for _ in range(4):
+                    call("flow.redo", {})
                 assert not call("flow.redo", {})["result"]["dirty"]
         assert call("flow.state", {})["result"]["nodes"][-1]["text"] == "港の灯り"
         after_suite = call("canvas.state", {})["result"]
