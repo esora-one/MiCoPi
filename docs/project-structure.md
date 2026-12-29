@@ -9,13 +9,16 @@ frame, dock and canvas input dispatch. The workbench manifest and
 the transient report separately from document metadata.
 
 [Flow](flow.md) tree validation and branch operations live in
-`src/engine/flow.rs`. `src/application/flow.rs` owns the independent map
+`src/engine/flow.rs`. Its `flow/design.rs` validates topic appearance, free
+positions and directed cross-links. `flow/layout.rs` computes visible topics in
+map coordinates and places new topics in free layouts.
+`src/application/flow.rs` owns the independent map
 revision, bounded outcomes and registered Session handlers.
 `src/application/flow/storage.rs` checks and publishes versioned files via the
 shared sibling writer in `src/application/codec.rs`. The workbench manifest
 exposes the commands and `workbench.flow` state. In `src/desktop/suite/`,
 `map.rs` owns the Flow toolbar, inline drafts, selection and keyboard routing.
-`map/layout.rs` computes visible tree positions and `map/canvas.rs` draws and
+`map/canvas.rs` draws and
 hit-tests nodes and drop targets. `flow.rs` retains the read-only heading view.
 The suite hands file choices and discard checks to the Windows desktop bridge.
 

@@ -14,7 +14,7 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 | Product | Primary work | File contract |
 | --- | --- | --- |
 | MiCoPi Paint | Illustration and raster editing | Retain existing `.mcp` projects, header detection, image import and PNG export |
-| MiCoPi Flow | Mind maps, relationship diagrams and a free canvas | [Version 1 .micoflow](docs/flow.md) with ordered topics and stable IDs |
+| MiCoPi Flow | Mind maps, relationship diagrams and a free canvas | [Versioned .micoflow](docs/flow.md) with ordered topics, stable IDs and optional design data |
 | MiCoPi Note | Local Markdown writing and knowledge management | Plain UTF-8 `.md` readable in other editors |
 | MiCoPi Layout and Motion | Later cover design and timed media | Deferred to the [production plan](docs/workspace-domains.md) |
 
@@ -42,9 +42,14 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
   branch drag and reorder, fold, automatic balanced and rightward layouts,
   pan, zoom, Undo/Redo and native file controls are implemented in source.
   Verify real Windows dialogs, IME input and close cancellation separately.
-- [ ] **2c. Flow publishing.** Export PNG/SVG. Later allow free links, groups,
-  images and drawing references. Flow topics must never execute workflow
-  nodes or alter image composition.
+- [x] **2c. [Flow design data](docs/flow.md).** Registered topic styles, free
+  positions, layout changes and directed, labeled cross-links. Preserve v1
+  files and verify independent history, v2 round trips and stale edit guards.
+- [ ] **2d. Flow design and publishing.** Edit the new fields on the canvas
+  and export all visible topics and connections as PNG and SVG. Verify
+  folded branches, Unicode text and export isolation from document history.
+- [ ] **2e. Flow references.** Allow groups, images and drawing references.
+  Flow topics must never execute workflow nodes or alter image composition.
 - [ ] **3. Note.** Start with source editing, headings, outline navigation,
   preview and safe Markdown open/save. Preserve unknown syntax and detect
   external edits before replacing a file. Then add local folder search,

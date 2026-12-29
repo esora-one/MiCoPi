@@ -5,7 +5,7 @@ use crate::{
     engine::flow::{Placement, Tree, ROOT},
 };
 mod canvas;
-mod layout;
+use crate::engine::flow::layout;
 #[cfg(test)]
 mod tests;
 

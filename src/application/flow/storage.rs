@@ -1,6 +1,9 @@
 //! Versioned UTF-8 documents. Histories, paths and UI state stay out of files.
 use super::{invalid, ActionError, Digest, Flow, Hash, Path, PathBuf, Sha256, Tree};
-use crate::application::codec;
+use crate::{
+    application::codec,
+    engine::flow::{Layout, Link, Node},
+};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 
@@ -13,7 +16,11 @@ struct File {
     format: String,
     version: u32,
     next_id: u32,
-    nodes: Tree,
+    nodes: Vec<Node>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layout: Option<Layout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    links: Option<Vec<Link>>,
 }
 
 pub(super) fn check_path(path: &Path) -> Result<(), ActionError> {
@@ -56,12 +63,27 @@ pub(super) fn open(path: &Path) -> Result<Flow, ActionError> {
     }
     let bytes = read(path)?;
     let file: File = serde_json::from_slice(&bytes).map_err(|_| invalid("Invalid Flow file."))?;
-    if file.format != FORMAT || file.version != 1 {
+    if file.format != FORMAT || !matches!(file.version, 1 | 2) {
         return Err(invalid("Unsupported Flow file version."));
     }
-    file.nodes.validate(file.next_id).map_err(invalid)?;
+    if (file.version == 2) != (file.layout.is_some() && file.links.is_some())
+        || (file.version == 1 && (file.layout.is_some() || file.links.is_some()))
+    {
+        return Err(invalid("Layout and links require Flow version 2."));
+    }
+    let tree = Tree {
+        nodes: file.nodes,
+        layout: file.layout.unwrap_or_default(),
+        links: file.links.unwrap_or_default(),
+    };
+    if file.version == 1 && tree.needs_v2() {
+        return Err(invalid(
+            "Styled or positioned topics require Flow version 2.",
+        ));
+    }
+    tree.validate(file.next_id).map_err(invalid)?;
     Ok(Flow::create(
-        file.nodes,
+        tree,
         file.next_id,
         Some((path.to_owned(), Sha256::digest(&bytes).into())),
         true,
@@ -74,12 +96,19 @@ pub(super) fn save(
     overwrite: bool,
 ) -> Result<(PathBuf, Hash), ActionError> {
     check_path(path)?;
-    let bytes = serde_json::to_vec_pretty(&File {
+    let extended = flow.tree.needs_v2();
+    let file = File {
         format: FORMAT.into(),
-        version: 1,
+        version: if extended { 2 } else { 1 },
         next_id: flow.next_id,
-        nodes: flow.tree.clone(),
-    })?;
+        nodes: flow.tree.nodes.clone(),
+        layout: extended.then_some(flow.tree.layout()),
+        links: extended.then(|| flow.tree.links.clone()),
+    };
+    let mut bytes = serde_json::to_vec_pretty(&file)?;
+    if bytes.len() as u64 > FILE_LIMIT {
+        bytes = serde_json::to_vec(&file)?;
+    }
     if bytes.len() as u64 > FILE_LIMIT {
         return Err(invalid("Flow files must be at most 1 MiB."));
     }

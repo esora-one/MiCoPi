@@ -332,9 +332,8 @@ fn flow_limits_reject_deep_moves_and_out_of_order_files_without_partial_edits() 
         json!({"target":target,"text":"Too deep"}),
     );
     reject(&mut s, "flow.node.move", json!({"id":top,"target":target}));
-    let mut data = state(&mut s)["nodes"].take();
-    data.as_array_mut().unwrap().swap(2, 3);
-    let broken: Tree = serde_json::from_value(data).unwrap();
+    let mut broken = s.flow.tree.clone();
+    broken.nodes.swap(2, 3);
     assert!(broken.validate(100).is_err());
     let mut wide = Tree::new("Root");
     for id in 2..=1024 {
@@ -384,4 +383,198 @@ fn flow_import_events_omit_note_bodies_and_single_errors_keep_their_message() {
         .unwrap_err();
     assert_eq!(error.message, "Flow file not found.");
     assert_eq!(s.flow().tree().nodes()[0].text, "灯り");
+}
+
+#[test]
+fn designs_links_and_free_centers_are_one_validated_document() {
+    let mut s = session();
+    let a = add(&mut s, ROOT, "Sketch");
+    let b = add(&mut s, a, "Scene");
+    let c = add(&mut s, ROOT, "線画");
+    let plain = path("plain.micoflow");
+    call(&mut s, "flow.save", json!({"path":plain}));
+    call(&mut s, "flow.open", json!({"path":plain}));
+    let style = json!({"shape":"pill","size":"large","fill":"#F9DDA9","stroke":"#23456a","text":"#123456","bold":true});
+    let changed = call(&mut s, "flow.node.style", json!({"id":b,"style":style}));
+    let again = call(&mut s, "flow.node.style", json!({"id":b,"style":style}));
+    assert_eq!(changed, again);
+    call(
+        &mut s,
+        "flow.link.add",
+        json!({"id":b,"target":c,"label":"参照","color":"#056672"}),
+    );
+    call(&mut s, "flow.link.add", json!({"id":c,"target":b}));
+    call(
+        &mut s,
+        "flow.link.edit",
+        json!({"id":c,"target":b,"label":"review"}),
+    );
+    call(&mut s, "flow.layout", json!({"layout":"free"}));
+    call(
+        &mut s,
+        "flow.node.position",
+        json!({"id":b,"x":-321,"y":456}),
+    );
+    let rich = state(&mut s);
+    assert_eq!(rich["nodes"][2]["style"], style);
+    assert_eq!(rich["nodes"][2]["position"], json!({"x":-321,"y":456}));
+    assert_eq!(rich["links"][1]["label"], "review");
+    let file = path("設計.micoflow");
+    call(&mut s, "flow.save", json!({"path":file}));
+    let doc: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(doc["version"], 2);
+    call(&mut s, "flow.new", json!({}));
+    call(&mut s, "flow.open", json!({"path":file}));
+    let reopened = state(&mut s);
+    for key in ["nodes", "links", "layout", "link_count"] {
+        assert_eq!(reopened[key], rich[key]);
+    }
+    assert_eq!(
+        call(&mut s, "flow.node.delete", json!({"id":a}))["link_count"],
+        0
+    );
+    call(&mut s, "flow.undo", json!({}));
+    let restored = state(&mut s);
+    assert_eq!(restored["links"], rich["links"]);
+    assert_eq!(restored["nodes"], rich["nodes"]);
+    assert_eq!(restored["dirty"], false);
+    call(&mut s, "flow.redo", json!({}));
+    assert_eq!(state(&mut s)["links"], json!([]));
+    call(&mut s, "flow.undo", json!({}));
+    call(&mut s, "flow.link.remove", json!({"id":b,"target":c}));
+    call(&mut s, "flow.node.style", json!({"id":b,"style":{}}));
+    let after = state(&mut s);
+    assert_eq!(after["links"], json!([{"from":c,"to":b,"label":"review"}]));
+    assert!(after["nodes"][2].get("style").is_none());
+    for (pointer, value) in [
+        ("/version", json!(1)),
+        ("/layout", json!("floating")),
+        ("/links/0/to", json!(999)),
+        ("/links/0/color", json!("url(#a)")),
+        ("/links/0/label", json!("x".repeat(81))),
+        ("/nodes/2/position", Value::Null),
+        ("/nodes/2/position/x", json!(131073)),
+        ("/nodes/2/style/shape", json!("unknown")),
+        ("/nodes/2/style/text", json!("#ffno00")),
+    ] {
+        let mut bad = doc.clone();
+        *bad.pointer_mut(pointer).unwrap() = value;
+        let other = path("invalid.micoflow");
+        std::fs::write(&other, serde_json::to_vec(&bad).unwrap()).unwrap();
+        reject(&mut s, "flow.open", json!({"path":other,"discard":true}));
+    }
+}
+
+#[test]
+fn free_layout_preserves_folds_centers_and_explicit_subtree_offsets() {
+    use crate::engine::flow::layout;
+    let mut s = session();
+    let a = add(&mut s, ROOT, "East");
+    let b = add(&mut s, a, "Hidden");
+    add(&mut s, ROOT, "West");
+    call(
+        &mut s,
+        "flow.node.collapse",
+        json!({"id":a,"collapsed":true}),
+    );
+    let auto = layout::visible(s.flow.tree());
+    call(&mut s, "flow.layout", json!({"layout":"free"}));
+    for t in auto {
+        assert_eq!(s.flow.tree().node(t.id).unwrap().position, Some(t.center));
+    }
+    let at = |s: &Session, id| s.flow.tree().node(id).unwrap().position.unwrap();
+    let old = at(&s, b);
+    let start = at(&s, a);
+    call(
+        &mut s,
+        "flow.node.position",
+        json!({"id":a,"x":start.x+19,"y":start.y-41,"branch":true}),
+    );
+    assert_eq!(
+        at(&s, b),
+        Position {
+            x: old.x + 19,
+            y: old.y - 41
+        }
+    );
+    let added = add(&mut s, a, "New");
+    assert_ne!(at(&s, added), at(&s, b));
+    call(&mut s, "flow.layout", json!({"layout":"right"}));
+    let another = add(&mut s, a, "Another");
+    call(&mut s, "flow.layout", json!({"layout":"free"}));
+    assert_ne!(at(&s, added), at(&s, another));
+    assert_eq!(
+        at(&s, b),
+        Position {
+            x: old.x + 19,
+            y: old.y - 41
+        }
+    );
+    call(
+        &mut s,
+        "flow.layout",
+        json!({"layout":"balanced","reset":true}),
+    );
+    assert!(s.flow.tree().nodes().iter().all(|n| n.position.is_none()));
+    call(&mut s, "flow.undo", json!({}));
+    assert_eq!(
+        at(&s, b),
+        Position {
+            x: old.x + 19,
+            y: old.y - 41
+        }
+    );
+    call(
+        &mut s,
+        "flow.node.position",
+        json!({"id":b,"x":131072,"y":123}),
+    );
+    reject(
+        &mut s,
+        "flow.node.position",
+        json!({"id":1,"x":5,"y":0,"branch":true}),
+    );
+    assert_eq!(at(&s, b).x, 131072);
+}
+
+#[test]
+fn invalid_designs_and_links_roll_back_and_preserve_redo() {
+    let mut s = session();
+    add(&mut s, ROOT, "Ideas");
+    call(&mut s, "flow.link.add", json!({"id":1,"target":2}));
+    call(
+        &mut s,
+        "flow.node.rename",
+        json!({"id":2,"text":"Version B"}),
+    );
+    call(&mut s, "flow.undo", json!({}));
+    for (op, args) in [
+        (
+            "flow.layout",
+            json!({"layout":"free","expected_flow_revision":0}),
+        ),
+        (
+            "flow.node.style",
+            json!({"id":2,"style":{"fill":"#xxxxxx"}}),
+        ),
+        ("flow.node.style", json!({"id":2,"style":{"text":"#abc"}})),
+        ("flow.node.style", json!({"id":2,"style":{"extra":0}})),
+        ("flow.node.style", json!({"id":2,"style":{"shape":"image"}})),
+        ("flow.node.position", json!({"id":1,"x":1,"y":10})),
+        ("flow.link.add", json!({"id":1,"target":2})),
+        ("flow.link.add", json!({"id":1,"target":1})),
+        ("flow.link.add", json!({"id":1,"target":79})),
+        (
+            "flow.link.edit",
+            json!({"id":1,"target":2,"label":"two\nlines"}),
+        ),
+        ("flow.link.remove", json!({"id":2,"target":1})),
+    ] {
+        reject(&mut s, op, args);
+    }
+    call(&mut s, "flow.redo", json!({}));
+    call(&mut s, "flow.layout", json!({"layout":"free"}));
+    for x in [json!(-131073), json!(0.5), json!(1.0), json!(i32::MAX)] {
+        reject(&mut s, "flow.node.position", json!({"id":1,"x":x,"y":0}));
+    }
 }

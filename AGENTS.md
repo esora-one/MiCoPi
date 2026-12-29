@@ -24,7 +24,7 @@ These instructions apply throughout this repository. Explicit maintainer instruc
 | `src/main.rs`, `src/bin/micopi-cli.rs` | Desktop and CLI/MCP entry points |
 | `src/application/` | Session ownership, action schemas, validation, revisions, atomic execution, workflows and replay orchestration |
 | `src/automation/` | JSONL, MCP and attachment transport; dispatch against Session |
-| `src/engine/flow.rs`, `src/application/flow.rs`, `src/application/flow/` | Ordered mind map, Session-owned actions, history and .micoflow storage |
+| `src/engine/flow.rs`, `src/engine/flow/`, `src/application/flow.rs`, `src/application/flow/` | Mind maps, layout, topic styles, cross-links, Session actions, history and .micoflow storage |
 | `src/engine/` | Document/layer structures, image composition, tiled history and replay encoding |
 | `src/plugins/` | Host registration, DLL loading, lifecycle, contribution ownership and dependency planning |
 | `crates/plugin-api/` | Independent C ABI SDK, capability contracts and C header |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Set [Flow](docs/flow.md) topic colors, shape and typography, arrange topics freely and connect them with directed, labeled links through Session actions. Undo restores positions and incident links with deleted branches. Plain maps keep the v1 file format. Extended maps store their layout and design in v2.
+
 - Edit [Flow mind maps](docs/flow.md) directly on the desktop. Add topics with Tab or Enter, edit labels in place, drag whole branches to reparent or reorder, fold branches and switch between balanced and rightward automatic layouts. Drag labels leave the drop target visible and branch colors follow reordered topics. Undo/Redo and `.micoflow` files stay separate from Paint. File and exit checks protect unsaved maps.
 - Use the same registered Flow actions through JSONL and MCP. Inspect `workbench.flow`, reject stale edits and detect external file changes. Import Note headings into a new map without changing the Markdown source. Direct import events keep the byte count and discard flag only. Single Flow commands report the specific error without a workflow suffix.
 

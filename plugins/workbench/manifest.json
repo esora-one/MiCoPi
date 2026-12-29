@@ -537,13 +537,20 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"},
-          "nodes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"}}, "required": ["id", "parent", "text", "collapsed"]}}
+          "nodes": {"type": "array", "items": {"type": "object", "properties": {
+            "id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"},
+            "style": {"type": "object", "properties": {"shape": {"type": "string"}, "size": {"type": "string"}, "bold": {"type": "boolean"}, "fill": {"type": "string"}, "stroke": {"type": "string"}, "text": {"type": "string"}}},
+            "position": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["x", "y"]}
+          }, "required": ["id", "parent", "text", "collapsed"]}},
+          "links": {"type": "array", "items": {"type": "object", "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}, "label": {"type": "string"}, "color": {"type": "string"}}, "required": ["from", "to"]}}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo", "nodes"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo", "nodes", "links"]
       }
     },
     {
@@ -557,12 +564,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -576,12 +585,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -595,12 +606,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -614,12 +627,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -633,12 +648,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -652,12 +669,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -671,12 +690,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -690,12 +711,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -709,12 +732,140 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.layout",
+      "title": "Set Mind Map Layout",
+      "operation": "flow_layout",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.style",
+      "title": "Replace Topic Style",
+      "operation": "flow_style",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.position",
+      "title": "Position Topic on Free Canvas",
+      "operation": "flow_position",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.link.add",
+      "title": "Connect Topics",
+      "operation": "flow_link_add",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.link.edit",
+      "title": "Edit Topic Connection",
+      "operation": "flow_link_edit",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.link.remove",
+      "title": "Remove Topic Connection",
+      "operation": "flow_link_remove",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -728,12 +879,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -747,12 +900,14 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
       }
     },
     {
@@ -1067,13 +1222,20 @@
           "generation": {"type": "integer"},
           "node_id": {"type": "integer"},
           "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
           "dirty": {"type": "boolean"},
           "path": {},
           "can_undo": {"type": "boolean"},
           "can_redo": {"type": "boolean"},
-          "nodes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"}}, "required": ["id", "parent", "text", "collapsed"]}}
+          "nodes": {"type": "array", "items": {"type": "object", "properties": {
+            "id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"},
+            "style": {"type": "object", "properties": {"shape": {"type": "string"}, "size": {"type": "string"}, "bold": {"type": "boolean"}, "fill": {"type": "string"}, "stroke": {"type": "string"}, "text": {"type": "string"}}},
+            "position": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["x", "y"]}
+          }, "required": ["id", "parent", "text", "collapsed"]}},
+          "links": {"type": "array", "items": {"type": "object", "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}, "label": {"type": "string"}, "color": {"type": "string"}}, "required": ["from", "to"]}}
         },
-        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo", "nodes"]
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo", "nodes", "links"]
       }
     },
     {

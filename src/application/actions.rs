@@ -252,6 +252,12 @@ pub enum Operation {
     FlowMove,
     FlowDelete,
     FlowCollapse,
+    FlowLayout,
+    FlowStyle,
+    FlowPosition,
+    FlowLinkAdd,
+    FlowLinkEdit,
+    FlowLinkRemove,
     FlowUndo,
     FlowRedo,
     SuiteState,
@@ -439,6 +445,12 @@ impl Operation {
                 | Self::FlowMove
                 | Self::FlowDelete
                 | Self::FlowCollapse
+                | Self::FlowLayout
+                | Self::FlowStyle
+                | Self::FlowPosition
+                | Self::FlowLinkAdd
+                | Self::FlowLinkEdit
+                | Self::FlowLinkRemove
                 | Self::FlowUndo
                 | Self::FlowRedo
         )

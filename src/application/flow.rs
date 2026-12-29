@@ -1,6 +1,9 @@
 //! Session-owned mind map. Flow history never borrows the painting journal.
 use super::{ActionError, ActionResult, Operation, Session};
-use crate::engine::flow::{check_text, Placement, Tree, DEFAULT_TOPIC, MAX_CHARS, ROOT};
+use crate::engine::flow::{
+    check_text, Link, Placement, Position, Style, Tree, COORD_LIMIT, DEFAULT_TOPIC, MAX_CHARS,
+    MAX_LABEL, ROOT,
+};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
@@ -119,10 +122,12 @@ impl Flow {
 
     fn state(&self, include_nodes: bool) -> Value {
         let mut state = json!({"flow_revision": self.revision, "generation":self.generation,
-            "node_id":self.focus, "node_count":self.tree.nodes().len(), "dirty":self.dirty(),
+            "node_id":self.focus, "node_count":self.tree.nodes().len(),
+            "layout":self.tree.layout(), "link_count":self.tree.links().len(), "dirty":self.dirty(),
             "path":self.path(), "can_undo":self.can_undo(), "can_redo":self.can_redo()});
         if include_nodes {
-            state["nodes"] = json!(self.tree);
+            state["nodes"] = json!(self.tree.nodes());
+            state["links"] = json!(self.tree.links());
         }
         state
     }
@@ -186,6 +191,24 @@ impl Flow {
         } else {
             let mut candidate = self.tree.clone();
             match op {
+                FlowLayout => {
+                    focus = self.focus;
+                    candidate.set_layout(
+                        serde_json::from_value(args["layout"].clone())?,
+                        args["reset"] == true,
+                    );
+                }
+                FlowStyle => candidate
+                    .style(id, serde_json::from_value(args["style"].clone())?)
+                    .map_err(invalid)?,
+                FlowPosition => candidate
+                    .position(id, position(args)?, args["branch"] == true)
+                    .map_err(invalid)?,
+                FlowLinkAdd => candidate.add_link(link(args)),
+                FlowLinkEdit => candidate
+                    .change_link(id, target, Some(link(args)))
+                    .map_err(invalid)?,
+                FlowLinkRemove => candidate.change_link(id, target, None).map_err(invalid)?,
                 FlowRename => candidate.rename(id, text()).map_err(invalid)?,
                 FlowMove => candidate.relocate(id, target, placement).map_err(invalid)?,
                 FlowDelete => focus = candidate.delete(id).map_err(invalid)?,
@@ -198,7 +221,11 @@ impl Flow {
             candidate
         };
         if candidate != self.tree {
-            let previous = if op == FlowAdd { target } else { id };
+            let previous = match op {
+                FlowAdd => target,
+                FlowLayout => self.focus,
+                _ => id,
+            };
             self.undo.push(Outcome::capture(&self.tree, previous));
             self.redo.0.clear();
             self.digest = Outcome::capture(&candidate, focus).hash;
@@ -283,7 +310,30 @@ pub(crate) fn execute(session: &mut Session, op: Operation, args: Value) -> Acti
     Ok(flow.state(false))
 }
 
-pub(crate) fn validate_literal(args: &Value) -> Result<(), ActionError> {
+fn position(args: &Value) -> Result<Position, ActionError> {
+    let coordinate = |key: &str| {
+        args[key]
+            .as_i64()
+            .and_then(|v| i32::try_from(v).ok())
+            .filter(|v| (-COORD_LIMIT..=COORD_LIMIT).contains(v))
+            .ok_or_else(|| invalid("Use whole map units between -131072 and 131072."))
+    };
+    Ok(Position {
+        x: coordinate("x")?,
+        y: coordinate("y")?,
+    })
+}
+
+fn link(args: &Value) -> Link {
+    Link {
+        from: args["id"].as_u64().unwrap_or_default() as u32,
+        to: args["target"].as_u64().unwrap_or_default() as u32,
+        label: args["label"].as_str().unwrap_or_default().into(),
+        color: args["color"].as_str().map(str::to_owned),
+    }
+}
+
+pub(crate) fn validate_literal(op: Operation, args: &Value) -> Result<(), ActionError> {
     for key in ["id", "target", "expected_flow_revision"] {
         if args.get(key).is_some_and(|v| v.as_u64().is_none()) {
             return Err(ActionError::new(
@@ -291,6 +341,18 @@ pub(crate) fn validate_literal(args: &Value) -> Result<(), ActionError> {
                 format!("{key} needs an unsigned integer."),
             ));
         }
+    }
+    match op {
+        Operation::FlowPosition => {
+            position(args)?;
+        }
+        Operation::FlowStyle => serde_json::from_value::<Style>(args["style"].clone())?
+            .validate()
+            .map_err(invalid)?,
+        Operation::FlowLinkAdd | Operation::FlowLinkEdit => {
+            link(args).validate().map_err(invalid)?
+        }
+        _ => {}
     }
     if let Some(text) = args["text"].as_str() {
         check_text(text).map_err(invalid)?;
@@ -307,7 +369,31 @@ pub(crate) fn schema(op: Operation) -> Value {
     let text = json!({"type":"string","minLength":1,"maxLength":MAX_CHARS});
     let placement = json!({"type":"string","enum":["child","before","after"],"default":"child"});
     let path = json!({"type":"string","minLength":1,"maxLength":32768,"description":"Path to a .micoflow file"});
+    let color = json!({"type":"string","minLength":7,"maxLength":7,"description":"#RRGGBB"});
+    let unit = json!({"type":"integer","minimum":-COORD_LIMIT,"maximum":COORD_LIMIT});
     let (mut props, required) = match op {
+        FlowLayout => (
+            json!({"layout":{"type":"string","enum":["balanced","right","free"]},
+            "reset":{"type":"boolean","default":false,"description":"Forget saved free positions before arranging"}}),
+            vec!["layout"],
+        ),
+        FlowStyle => (
+            json!({"id":id,"style":{"type":"object","additionalProperties":false,
+          "description":"Replace the topic style. An empty object restores defaults.",
+          "properties":{"fill":color,"stroke":color,"text":color,"bold":{"type":"boolean"},
+             "shape":{"type":"string","enum":["rounded","rectangle","pill"]},
+             "size":{"type":"string","enum":["small","normal","large"]}}}}),
+            vec!["id", "style"],
+        ),
+        FlowPosition => (
+            json!({"id":id,"x":unit,"y":unit,"branch":{"type":"boolean","default":false}}),
+            vec!["id", "x", "y"],
+        ),
+        FlowLinkAdd | FlowLinkEdit => (
+            json!({"id":id,"target":id,"label":{"type":"string","maxLength":MAX_LABEL},"color":color}),
+            vec!["id", "target"],
+        ),
+        FlowLinkRemove => (json!({"id":id,"target":id}), vec!["id", "target"]),
         FlowNew => (json!({"text":text}), vec![]),
         FlowOpen => (json!({"path":path}), vec!["path"]),
         FlowImport => (

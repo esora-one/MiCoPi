@@ -889,7 +889,7 @@ impl Session {
         if let Some(op) = definition.operation {
             validate(&op.schema(), &action.args)?;
             if op.is_flow() {
-                super::flow::validate_literal(&action.args)?;
+                super::flow::validate_literal(op, &action.args)?;
             }
             if op.is_brush_preset() {
                 crate::plugins::brush_presets::validate_literal(op, &action.args)?;

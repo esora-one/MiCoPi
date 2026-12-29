@@ -39,6 +39,14 @@ def verify(cli, folder):
             request('flow.undo'),
             request('flow.redo'),
             request('flow.undo'),
+            request('flow.layout', layout='free'),
+            request('flow.node.position', id=4, x=-320, y=156, branch=True),
+            request('flow.node.style', id=4, style=dict(shape='pill', fill='#A3E5D2', bold=True)),
+            request('flow.link.add', id=1, target=3),
+            request('flow.link.edit', id=1, target=3, label='夜の橋', color='#115588'),
+            request('flow.link.remove', id=1, target=3),
+            request('flow.undo'),
+            request('flow.state'),
             request('flow.save', path=str(file)),
             request('flow.new'),
             request('flow.open', path=str(file)),
@@ -56,12 +64,19 @@ def verify(cli, folder):
     expected = [row['data']['result'] for row in results]
     assert expected[0] == expected[-1]
     assert expected[-3]['resources']['workbench.flow'] == dict(ok=True, value=expected[-2])
-    assert expected[8]['nodes'] == expected[-2]['nodes']
+    assert [{k: n[k] for k in ('id', 'text', 'parent', 'collapsed')}
+            for n in expected[-2]['nodes']] == expected[8]['nodes']
+    for key in ['layout', 'link_count', 'links', 'nodes']:
+        assert expected[-7][key] == expected[-2][key]
+    assert expected[-2]['links'] == [{'from': 1, 'to': 3, 'label': '夜の橋', 'color': '#115588'}]
+    assert expected[-2]['layout'] == 'free'
     assert expected[9]['node_count'] == expected[11]['node_count'] == 2
     assert expected[10]['node_count'] == expected[12]['node_count'] == 4
     assert not expected[-2]['dirty'] and not expected[-2]['can_undo']
     nodes = json.loads(file.read_text(encoding='utf-8'))['nodes']
     assert nodes == expected[-2]['nodes']
+    assert nodes[1]['position'] == dict(x=-320, y=156)
+    assert nodes[1]['style']['shape'] == 'pill' and nodes[1]['style']['fill'] == '#A3E5D2'
     assert [(n['id'], n['parent']) for n in nodes] == [(1, None), (4, 1), (2, 4), (3, 2)]
     assert nodes[1]['collapsed'] and nodes[-1]['text'] == '橋と川'
     original = file.read_bytes()

@@ -70,16 +70,21 @@ A workflow or pipeline can still retain its own supplied parameters.
 | `flow.node.move` | Move `id` and all descendants relative to `target`. |
 | `flow.node.collapse` | Set a branch's `collapsed` boolean. Hidden descendants remain in the file. |
 | `flow.node.delete` | Remove the entire branch at `id`. |
+| `flow.layout` | Choose `layout` from `balanced`, `right` or `free`. Pass `reset: true` to forget stored positions first. |
+| `flow.node.position` | In free mode, set the center of `id` to integer map coordinates `x` and `y` (−131072 to 131072). Add `branch: true` to translate the entire subtree by the same offset. |
+| `flow.node.style` | Replace the `style` of `id`. An empty object restores the default appearance. |
+| `flow.link.add`, `flow.link.edit` | Create or replace the properties of the directed edge from `id` to `target`. Optional `label` (up to 80 characters on one line) and `color` (`#RRGGBB`). |
+| `flow.link.remove` | Remove the directed edge from `id` to `target`. The branch order stays intact. |
 | `flow.undo`, `flow.redo` | Restore one verified map outcome. No file or plugin operation runs during restoration. |
 
 For add and move, `placement` defaults to `child` (last child, expanding the
 target). Use `before` or `after` for sibling order. The root has ID 1 and
-cannot move, be deleted or have siblings. Moving into the source subtree
+cannot be reparented, deleted or have siblings. Moving into the source subtree
 fails. All edits stage and validate the resulting tree before publication.
 
-Each reply contains `flow_revision`, `generation`, `node_id`, `node_count`,
+Each edit returns `flow_revision`, `generation`, `node_id`, `node_count`, `layout`, `link_count`,
 `dirty`, `path`, `can_undo` and `can_redo`. The node ID suggests where to focus
-after a command. State also includes `nodes` in preorder. Pass the last
+after a command. State also includes `nodes` in preorder and `links` in creation order. Pass the last
 `flow_revision` as `expected_flow_revision` on any mutation to reject stale
 requests. Revisions advance on content changes, history travel, saves and
 document replacements. New, Open and Import increment the generation,
@@ -99,7 +104,7 @@ the dirty marker even after Undo.
 
 Version 1 uses a bounded UTF-8 JSON object. Each parent precedes its
 children and each subtree is contiguous. IDs are positive integers below
-`next_id`, a 32-bit unsigned counter. Font, selection, zoom, positions,
+`next_id`, a 32-bit unsigned counter. Selection, zoom,
 drafts, undo stacks and source paths stay outside the file.
 
 ```json
@@ -113,6 +118,22 @@ drafts, undo stacks and source paths stay outside the file.
   ]
 }
 ```
+
+Maps that use the default balanced layout and no design data save as v1.
+Version 2 adds required `layout` and `links` fields alongside `nodes`.
+A node may carry an optional `style` and a center `position` such as
+`{"x":264,"y":-80}`. Free layout requires positions for every node, including
+folded descendants. Entering it first captures the visible arrangement.
+New topics receive a nearby unoccupied slot. Automatic layouts retain the
+last free positions until a layout reset.
+
+A style accepts three optional `#RRGGBB` colors (`fill`, `stroke`, `text`),
+a `bold` boolean, a `shape` (`rounded`, `rectangle`, `pill`) and a font
+`size` (`small`, `normal`, `large`). Each link has `from` and `to` topic IDs
+and optional `label` and `color`. The endpoints must exist and differ.
+A pair can have one link in each direction. Up to 1,024 links and 64 KiB of
+link labels are allowed. Removing a subtree removes all incident links
+in the same Undo step.
 
 A file can contain up to 1,024 topics, 32 levels below the root and 256 KiB
 of topic text. Each label needs 1–512 Unicode characters on a single line
