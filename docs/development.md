@@ -1,10 +1,10 @@
 # Development and Verification
 
-CI serializes the same workflow/ref without cancelling its running validation
-on another push. The latest pending head may replace an older pending head;
-keep exact commit/run references in validation reports. Local checks stay light
-while implementation continues. Standard CI uses headless transport smokes and
-egui unit tests; it does not execute the interactive Windows capture scripts.
+Only a push to the `prod` branch starts [Windows CI](#automatic-prod-builds).
+Use focused local checks on `main` and feature branches. A newer push to
+`prod` can replace a pending run while the active run finishes. Record the
+tested commit and run URL. CI uses headless transport smokes and egui unit
+tests. Interactive Windows capture scripts run separately.
 
 The [histogram cost probe](histogram-performance.md) runs as an ignored Release
 test in CI, checking independent sampled bins and zero callback Rust heap
@@ -86,7 +86,17 @@ For documentation-only changes, run the repository checker and `git diff --check
 
 After building, `python scripts/package.py` creates the portable ZIP from versioned binaries, source-controlled default manifests, current documentation and examples. It excludes personal configuration and historical screenshots. Archive entries use stable ordering and timestamps. This packages locally and does not publish a release.
 
-### Automatic main builds
+### Automatic prod builds
+
+Develop on `main`. To request a Windows build, push a reviewed commit that
+contains the current workflow to `refs/heads/prod`. For example, from a
+verified local `main` checkout with authorization to update `prod`, run
+`git push origin HEAD:refs/heads/prod`. This creates the remote branch on
+the first push. Later pushes must advance the branch to a new commit.
+
+Opening or updating a pull request, pushing a tag or another branch,
+and deleting `prod` do not build. Merging into `prod` updates that branch
+and starts CI. The workflow has no manual dispatch trigger.
 
 The first full Windows packaging pipeline passed for `6703685` in
 [run 43882360623](https://github.com/kiochan/MiCoPi/actions/runs/43882360623),
@@ -94,9 +104,9 @@ including the extracted-package check and direct ZIP/checksum uploads. This is
 evidence for that commit; later commits need their own successful run. Artifact
 availability is temporary under the retention policy below.
 
-After every existing CI check succeeds on `main`, the Windows job stages its already-tested release executables and matching native DLLs, verifies the extracted portable build, and uploads a development ZIP to [GitHub Actions](https://github.com/kiochan/MiCoPi/actions/workflows/ci.yml). Pull requests, feature branches, failed checks and cancelled runs do not publish a package. A manual CI run on `main` follows the same gates. This does not create a GitHub Release, tag or version bump.
+After the checks pass, the Windows job stages its tested release executables and matching native DLLs, verifies the extracted portable build, and uploads a development ZIP to [GitHub Actions](https://github.com/esora-one/MiCoPi/actions/workflows/ci.yml). Packaging leaves the version, tags and GitHub Releases unchanged.
 
-Open a successful main run and use its **Artifacts** section or the download link in the run summary. Download `MiCoPi-<version>-<commit>-Windows-x64.zip` and extract the **entire** archive before launching `MiCoPi.exe`. The CLI is `micopi-cli.exe`. Artifacts are retained for **30 days**, subject to repository retention settings; downloading requires a GitHub account. The ZIP is uploaded directly, without another ZIP wrapped around it. Its `.zip.sha256` checksum is a separate artifact. `BUILD-INFO.json` records the full commit, CI run, Windows target, redistributable version and executable/DLL SHA-256 hashes. These are development builds, not reviewed releases.
+Open a successful `prod` run and use its **Artifacts** section or the download link in the run summary. Download `MiCoPi-<version>-<commit>-Windows-x64.zip` and extract the **entire** archive before launching `MiCoPi.exe`. The CLI is `micopi-cli.exe`. Artifacts are retained for **30 days**, subject to repository retention settings; downloading requires a GitHub account. The ZIP is uploaded directly, without another ZIP wrapped around it. Its `.zip.sha256` checksum is a separate artifact. `BUILD-INFO.json` records the full commit, CI run, Windows target, redistributable version and executable/DLL SHA-256 hashes. These are development builds, not reviewed releases.
 
 The package includes source-controlled default plugin manifests, all declared native plugin DLLs, global English/Chinese/Japanese/Korean catalogs, owner-scoped plugin catalogs, documentation, examples, icons and verified dependency notices. It excludes personal settings, artwork, toolchains and incompatible test DLLs. `scripts/package-ci.py` stages into a fresh temporary directory rather than reusing a developer's `dist/` installation; it never rebuilds the tested binaries. The workflow discovers the installed Visual Studio **x64 release CRT redistributables**, packages them beside the executable and records their version. See Microsoft's [redistribution documentation](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170) for the app-local deployment model and applicable terms. Windows 10/11 system components, GPU drivers/OpenGL support and system CJK fonts remain operating-system dependencies.
 
@@ -107,12 +117,12 @@ Builds stage dependency notices through the offline license collector; its sourc
 ### Website development bundle
 
 The website can serve the same tested ZIP through the MiCoPi development catalogue.
-Use the ZIP and its matching `.zip.sha256` file from one successful main run.
+Use the ZIP and its matching `.zip.sha256` file from one successful `prod` run.
 Check the full commit on that run independently of the files. Keep both original
 filenames in one directory and run the offline adapter with Python 3.11 or newer.
 
 ```powershell
-python scripts/package-website.py --zip <path-to-verified-zip> --commit <40-character-main-commit>
+python scripts/package-website.py --zip <path-to-verified-zip> --commit <40-character-prod-commit>
 ```
 
 The adapter checks the SHA-256 sidecar, archive identity, platform, development

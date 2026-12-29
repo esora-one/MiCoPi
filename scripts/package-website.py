@@ -85,7 +85,7 @@ def bundle(path, commit, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--zip', type=Path, required=True, help='Tested ZIP beside its .zip.sha256 file')
-    parser.add_argument('--commit', required=True, help='Full commit from the successful main run')
+    parser.add_argument('--commit', required=True, help='Full commit from the successful prod run')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/artifacts/micopi-dev.tar.gz')
     args = parser.parse_args()
     bundle(args.zip, args.commit, args.output)

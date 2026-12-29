@@ -255,9 +255,10 @@ Historical checkboxes below and in the comparison guide do not override this tab
 - [ ] Extend the verified symmetry model to supported correction tools, with correct
   reflected displacement, axis deduplication and consistent preview/Undo semantics.
 
-Commit and push coherent stages. Local checks remain light; use exact-head CI for
-heavy builds/native/headless/transport tests and keep native/hardware measurements
-separate. A passing foundational API or prototype alone does not close an R1/R2
+Commit and push coherent stages to `main` with focused local checks.
+Use [prod builds](docs/development.md#automatic-prod-builds) for full Windows,
+native, headless and transport checks. Record the tested commit and keep hardware
+measurements separate. A passing foundational API or prototype alone does not close an R1/R2
 artist-workflow gate. Update [requirements](docs/painting-requirements.md), current
 status and Unreleased summaries as each increment is implemented and verified.
 

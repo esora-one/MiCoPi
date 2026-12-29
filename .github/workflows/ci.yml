@@ -2,8 +2,8 @@ name: CI
 
 on:
   push:
-  pull_request:
-  workflow_dispatch:
+    branches:
+      - prod
 
 permissions:
   contents: read
@@ -15,6 +15,8 @@ concurrency:
 jobs:
   windows:
     name: Windows / stable Rust
+    # Deleting a branch also sends a push event. Never build its fallback SHA.
+    if: ${{ !github.event.deleted }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -113,8 +115,7 @@ jobs:
       - name: Verify mask-bearing subtree copies, identities and compound outcomes
         run: python scripts/smoke-mask-group-duplicate.py --skip-gui --cli target/release/micopi-cli.exe
       # Reuse this job's tested release binaries only after every check above succeeds.
-      - name: Package verified main build
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      - name: Package verified prod build
         id: portable
         shell: pwsh
         run: |
@@ -128,10 +129,8 @@ jobs:
           python scripts/package-ci.py --crt $runtime.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify extracted portable build
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         run: python scripts/smoke-portable.py --zip "${{ steps.portable.outputs.zip_path }}"
       - name: Upload portable ZIP
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         id: portable_upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -140,7 +139,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Upload portable checksum
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ steps.portable.outputs.checksum_path }}
@@ -148,7 +146,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Link portable download
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         shell: pwsh
         run: |
           @'
