@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check [Flow](docs/flow.md) over a real Windows named pipe in the desktop test suite. An attached client styles, positions, connects, saves and exports topics while the desktop renders the same Session. Verify both file digests and unchanged map and Paint state after export.
+
 - Design [Flow maps](docs/flow.md) on the desktop with style presets, custom colors, shapes, text sizes and bold type. Drag freely, Ctrl+drag a branch or Shift+drag to reparent. Edit directed links on the canvas or in the Links panel. Routes try to avoid other topics and labels. Ctrl+E opens the PNG/SVG controls with a size check. The four display languages include the new controls.
 
 - Publish the visible [Flow map](docs/flow.md#publishing) to PNG or text-based SVG with `flow.export`. Choose a scale, paper or graphite colors and an optional transparent background. Exports guard existing files and return dimensions and a digest without changing either document.

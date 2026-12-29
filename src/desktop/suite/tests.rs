@@ -374,3 +374,107 @@ fn suite_flow_import_creates_an_independent_map_and_keeps_note_text_intact() {
     click(&mut app, "Back to map");
     assert!(!app.suite.show_outline);
 }
+
+#[test]
+fn suite_flow_attached_client_publishes_the_same_map_as_the_desktop_frame() {
+    use crate::automation::{
+        batch::Backend,
+        ipc::{Remote, Server},
+    };
+    use sha2::{Digest, Sha256};
+    use std::{
+        sync::mpsc,
+        time::{Duration, SystemTime, UNIX_EPOCH},
+    };
+    let mut app = studio();
+    let ctx = Context::default();
+    let size = vec2(1100., 720.);
+    switch(&mut app, &ctx, Destination::Flow);
+    let _ = frame(&mut app, &ctx, size, vec![], 0.);
+    let paint = |app: &Studio| {
+        let s = &app.editor.session;
+        (s.doc.identity, s.revision, s.doc.history_bytes())
+    };
+    let before = paint(&app);
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target/test-output/flow")
+        .join(format!(
+            "attach-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+    let endpoint = dir.join("session.json");
+    let (wake, ready) = mpsc::channel();
+    app.action_server = Some(
+        Server::start(endpoint.clone(), move || {
+            let _ = wake.send(());
+        })
+        .unwrap(),
+    );
+    let mut remote = Remote::from_file(&endpoint).unwrap();
+    let actions = [
+        ("flow.node.add", json!({"target":1,"text":"Lantern"})),
+        ("flow.layout", json!({"layout":"free"})),
+        ("flow.node.position", json!({"id":2,"x":290,"y":-80})),
+        (
+            "flow.node.style",
+            json!({"id":2,"style":{"shape":"pill","fill":"#A3E5D2"}}),
+        ),
+        (
+            "flow.link.add",
+            json!({"id":1,"target":2,"label":"Arrival"}),
+        ),
+        ("flow.save", json!({"path":dir.join("attached.micoflow")})),
+        ("flow.state", json!({})),
+        (
+            "flow.export",
+            json!({"path":dir.join("map.svg"),"expected_flow_revision":6}),
+        ),
+        (
+            "flow.export",
+            json!({"path":dir.join("map.png"),"expected_flow_revision":6}),
+        ),
+        ("flow.state", json!({})),
+    ];
+    let count = actions.len();
+    let client = std::thread::spawn(move || {
+        actions
+            .into_iter()
+            .map(|(id, args)| {
+                remote
+                    .dispatch(crate::application::Action::new(id, args))
+                    .unwrap()["result"]
+                    .take()
+            })
+            .collect::<Vec<_>>()
+    });
+    // Drive the same UI-thread poll used by the desktop. Block for a queued
+    // request instead of relying on window visibility or timing a mouse click.
+    for i in 1..=count {
+        ready.recv_timeout(Duration::from_secs(15)).unwrap();
+        let _ = frame(&mut app, &ctx, size, vec![], i as f64 * 0.05);
+    }
+    let results = client.join().unwrap();
+    let out = frame(&mut app, &ctx, size, vec![], 1.);
+    for label in ["Lantern", "Arrival"] {
+        assert!(
+            out.shapes.iter().any(|s| locate(&s.shape, label).is_some()),
+            "{label}"
+        );
+    }
+    assert_eq!(results[6], results[9]);
+    assert_eq!(results[6]["dirty"], false);
+    assert_eq!(results[6]["layout"], "free");
+    assert_eq!(results[6]["nodes"][1]["style"]["shape"], "pill");
+    for (i, name) in [(7, "map.svg"), (8, "map.png")] {
+        let bytes = std::fs::read(dir.join(name)).unwrap();
+        assert_eq!(results[i]["sha256"], format!("{:x}", Sha256::digest(bytes)));
+        assert_eq!(results[i]["link_count"], 1);
+    }
+    assert_eq!(paint(&app), before);
+    app.action_server = None;
+    assert!(!endpoint.exists());
+}
