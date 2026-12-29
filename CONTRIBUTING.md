@@ -21,12 +21,11 @@ Write tests alongside each feature and run focused checks before pushing
 coherent changes to `main` or a feature branch. Pull requests and pushes to
 these branches do not start Windows CI. Report the local checks actually run.
 
-Only a push to [`prod`](docs/development.md#automatic-prod-builds) starts the
-full Windows build, desktop and headless tests, transport checks and portable
-packaging. Keep production pushes separate from routine development. Check
-the exact commit on each authorized build and fix failures in follow-up
-commits. A newer push can replace a pending run while the active run finishes.
-See [GitHub concurrency rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+Only a newly pushed [version tag](docs/development.md#version-tag-builds)
+starts the full Windows build, desktop and headless tests, transport checks
+and portable packaging. Confirm that the tag matches `package.version` in
+`Cargo.toml`, including any `-rc.N` suffix. Track the exact tagged commit and
+fix failures in follow-up commits. Leave published tags in place.
 
 English is the source of truth for technical documentation, code comments and new source messages. The root README also has Chinese, Japanese and Korean editions; update them together when the overview changes. Add UI translations to the four catalogs in `locales/`, preserve format placeholders, and avoid translating protocol identifiers or user content. See [Localization](docs/localization.md).
 
@@ -40,7 +39,7 @@ Keep each PR focused. Describe the problem, resulting behavior and validation. E
 
 Keep `main` reviewable. For agreed parallel agent work, use an independent worktree and a unique `codex/<feature>` branch for each task; the designated integrator alone updates `main`. Solo maintenance can use `main` when directed by the maintainer. External contributions normally use focused branches and PRs. Follow the [parallel development protocol](AGENTS.md#parallel-agent-development) for exact base commits, file ownership, shared contracts, handoff evidence and sequential integration. Commit coherent changes with the relevant focused checks, using descriptive messages such as `docs: explain the execution model` or `fix: preserve pen pressure on release`. Use repository-local identity and credentials.
 
-Worktree isolation does not isolate machine resources or repository configuration. Keep generated outputs, staged DLLs and test profiles separate; share one locally limited build/test worker across all agents. Every feature branch carries its tests and Unreleased notes. Review and locally validate the combined integration head. Record full CI results for the exact commit when it is pushed to `prod`.
+Worktree isolation does not isolate machine resources or repository configuration. Keep generated outputs, staged DLLs and test profiles separate; share one locally limited build/test worker across all agents. Every feature branch carries its tests and Unreleased notes. Review and locally validate the combined integration head. Record full CI results for the exact commit when a version tag is pushed.
 
 ### Change summaries for every commit
 
@@ -64,6 +63,6 @@ Validation:
 
 After committing, report the commit hash, a brief change summary and validation to the maintainer. Distinguish a local commit from a push; publishing requires an explicit or standing maintainer instruction covering the destination ref.
 
-Do not rewrite published history or commit built DLLs, release archives, personal settings or generated test output. Keep `Cargo.lock`, SDK headers, source assets and selected documentation screenshots tracked. Annotated `vX.Y.Z` tags identify reviewed application versions. Commit and tag locally before an explicitly requested push; creating a local version does not publish it.
+Do not rewrite published history or commit built DLLs, release archives, personal settings or generated test output. Keep `Cargo.lock`, SDK headers, source assets and selected documentation screenshots tracked. Use annotated `vX.Y.Z` tags for reviewed versions and `vX.Y.Z-rc.N` for release candidates. Push only the requested tag with explicit authorization.
 
 Run `python scripts/check-repository.py` after moving examples, documentation or screenshots. The directory ownership and artifact rules are documented in [Project Structure](docs/project-structure.md).

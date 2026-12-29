@@ -92,7 +92,7 @@ Coordinate these common conflict points explicitly; this table is not an exhaust
 2. Feature agents implement bounded increments in their own worktrees, author relevant tests, run the focused local checks and commit with an English body and Unreleased summary. Push only within maintainer authorization. Report the exact head, changed files, contract changes, checks actually run, CI links/status and known limitations; include unresolved ownership or dependency issues.
 3. Before accepting a handoff, the integrator reviews the complete diff for scope, cross-feature contracts, compatibility, drawing-path costs and rollback/replay behavior. File separation and a clean textual merge are not evidence of semantic compatibility. If a branch needs a newer integration base, merge that prerequisite/main into the feature branch and resolve conflicts with the affected owner; do not rewrite published commits.
 4. Integrate one coherent feature at a time into the clean integration worktree. Prefer ordinary merges that retain the feature commits; do not also cherry-pick the same change. Resolve shared registration, locale and changelog conflicts deliberately, preserving both features. Never use blanket ours/theirs resolution or remove a failing assertion to make the merge pass. Every authored integration/fix commit follows the changelog and commit-body rules below.
-5. Validate the combined head, including interactions affected by both features. Stage matching DLLs from that same source revision before native checks. Run focused local checks before a routine push to `main`. Only a push to `prod` starts Windows CI. When a build is requested, track the exact `prod` commit, distinguish pending checks from passing checks and fix regressions in follow-up commits. Do not cancel another task's running CI.
+5. Validate the combined head, including interactions affected by both features. Stage matching DLLs from that same source revision before native checks. Run focused local checks before a routine push to `main`. Only a new version tag starts Windows CI. When a build is requested, track the tag and exact commit, distinguish pending checks from passing checks and fix regressions in follow-up commits. Do not cancel another task's running CI.
 6. Report the integrated feature commits, resulting `main` head, push status, checks and open acceptance gates. Release ownership only after handoff is acknowledged. Remove task branches/worktrees only after their commits are integrated, the worktree is clean and cleanup is authorized; preserve unmerged work, diagnostics and user files.
 
 Local resource limits apply across all worktrees together: one build/test worker at a time, below normal priority, at most two logical CPUs, Cargo `-j 1` and tests `--test-threads=1`. The integrator coordinates a single local worker slot; other agents may edit and review concurrently. Do not mistake separate worktrees for permission to run several heavy local suites. CI workers retain their own concurrency policy.
@@ -145,12 +145,13 @@ focused checks locally; use GitHub Actions for complete builds, desktop/headless
 regressions and transport smoke coverage. The table below defines required
 coverage, not a requirement to repeat every check locally before each commit.
 Push reviewable increments to `main` within the existing authorization.
-No build is expected on `main`, feature branches, tags or pull requests.
-Do not advance `prod` as part of routine development. For an authorized
-[prod build](docs/development.md#automatic-prod-builds), inspect the actual
-result and fix failures in a follow-up commit. Never claim pending CI passed
-or disable checks to hide a failure. Physical tablet and reviewed screenshot
-evidence remain separate from automated CI.
+Branch pushes and pull requests do not start a build. Create and push a
+[version tag](docs/development.md#version-tag-builds) only with explicit
+authorization. Verify that the tag matches `Cargo.toml`, inspect the result
+for the exact tagged commit and fix failures in a follow-up commit. Never
+move published tags, claim pending CI passed or disable checks to hide a
+failure. Physical tablet and reviewed screenshot evidence remain separate
+from automated CI.
 
 | Change | Verification |
 | --- | --- |

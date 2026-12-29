@@ -26,6 +26,24 @@ LICENSE_FIXTURES = load('license_fixtures', ROOT / 'scripts/test-collect-license
 
 
 class PackageTests(unittest.TestCase):
+    def test_version_tag_accepts_stable_and_numbered_candidates(self):
+        for version in ('0.0.0', '12.34.56', '0.21.0-rc.1', '12.34.56-rc.10'):
+            with self.subTest(version=version):
+                CI_PACKAGE.check_version_tag(f'refs/tags/v{version}', version)
+
+    def test_version_tag_rejects_branches_and_malformed_tags(self):
+        for ref in ('', 'refs/heads/prod', 'refs/heads/v1.2.3', 'refs/tags/1.2.3', 'refs/tags/vNext',
+                    'refs/tags/v1.2', 'refs/tags/v1.02.3', 'refs/tags/v1.2.3-rc', 'refs/tags/v1.2.3-rc.01',
+                    'refs/tags/v1.2.3-beta.1', 'refs/tags/v1.2.3+build', 'refs/tags/v1.2.3/extra'):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, 'Expected a vX'):
+                CI_PACKAGE.check_version_tag(ref, '1.2.3')
+
+    def test_version_tag_requires_the_exact_cargo_version(self):
+        for tag, version in (('v1.2.4', '1.2.3'), ('v1.2.3', '1.2.3-rc.1'),
+                             ('v1.2.3-rc.1', '1.2.3'), ('v1.2.3-rc.1', '1.2.3-rc.2')):
+            with self.subTest(tag=tag, version=version), self.assertRaisesRegex(ValueError, 'does not match'):
+                CI_PACKAGE.check_version_tag(f'refs/tags/{tag}', version)
+
     def test_root_nested_images_and_directory_links_use_archive_paths(self):
         PACKAGE.validate_markdown_links({
             'README.md': b'[Guide](docs/nested/guide.md) [Docs](/docs/) ![Image](/assets/image.png)',
@@ -76,7 +94,7 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'visible-missing.md'):
             PACKAGE.validate_markdown_links({'README.md': b'```md\n[Hidden](hidden.md)\n```\n[Visible](visible-missing.md)\n'})
 
-    def fixture(self):
+    def fixture(self, version='0.1.0'):
         parent = ROOT / 'target/test-output'
         parent.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(prefix='package-fixtures-', dir=parent)
@@ -86,7 +104,7 @@ class PackageTests(unittest.TestCase):
         fixture = LICENSE_FIXTURES.Fixture(base)
         fixture.stage()
         root, dist = fixture.root, fixture.output.parent
-        (root / 'Cargo.toml').write_text('[package]\nversion="0.1.0"\n', encoding='utf-8')
+        (root / 'Cargo.toml').write_text(f'[package]\nversion="{version}"\n', encoding='utf-8')
         for name in ['README.md', 'README.zh.md', 'README.ja.md', 'README.ko.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CHANGELOG.md', 'ROADMAP.md']:
             (root / name).write_text('# Fixture\n', encoding='utf-8')
         (root / 'docs').mkdir()
@@ -101,8 +119,8 @@ class PackageTests(unittest.TestCase):
         (dist / 'plugins/feature').mkdir(parents=True)
         (dist / 'plugins/feature/feature.dll').write_bytes(b'fixture plugin')
         (dist / 'plugins/feature/manifest.json').write_text('{"id":"personal-installed-override"}', encoding='utf-8')
-        (dist / 'MiCoPi-0.1.0.exe').write_bytes(b'fixture desktop')
-        (dist / 'MiCoPi-CLI-0.1.0.exe').write_bytes(b'fixture cli')
+        (dist / f'MiCoPi-{version}.exe').write_bytes(b'fixture desktop')
+        (dist / f'MiCoPi-CLI-{version}.exe').write_bytes(b'fixture cli')
         (dist / 'settings.json').write_text('{"personal":true}', encoding='utf-8')
         (dist / 'workspace.egui.json').write_text('{"personal":true}', encoding='utf-8')
         scripts = root / 'scripts'
@@ -192,8 +210,8 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'redistributable directory'):
             CI_PACKAGE.runtime_files(runtime.parent)
 
-    def ci_archive(self):
-        fixture, _, output = self.fixture()
+    def ci_archive(self, version='0.1.0'):
+        fixture, _, output = self.fixture(version)
         root, build = fixture.root, fixture.output.parent
         (root/'locales').mkdir(exist_ok=True)
         for language in ('en', 'zh-CN', 'ja', 'ko'):
@@ -222,8 +240,14 @@ class PackageTests(unittest.TestCase):
                 mock.patch.object(ci.subprocess, 'check_output', return_value=commit+'\n'), \
                 mock.patch.object(ci.subprocess, 'run', side_effect=cargo_metadata):
             ci.main()
-        archive_path = output.parent/f'MiCoPi-0.1.0-{commit[:12]}-Windows-x64.zip'
+        archive_path = output.parent/f'MiCoPi-{version}-{commit[:12]}-Windows-x64.zip'
         return archive_path, commit, build
+
+    def test_candidate_archive_keeps_the_exact_version(self):
+        archive_path, _, _ = self.ci_archive('0.1.0-rc.12')
+        with zipfile.ZipFile(archive_path) as archive:
+            self.assertEqual(json.loads(archive.read('BUILD-INFO.json'))['version'], '0.1.0-rc.12')
+            self.assertEqual(archive.read('MiCoPi.exe'), b'tested desktop')
 
     def test_ci_stage_uses_build_outputs_and_records_archive_hashes(self):
         archive_path, commit, build = self.ci_archive()

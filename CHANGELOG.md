@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Run [Windows CI](docs/development.md#automatic-prod-builds) only when a push creates or updates the `prod` branch. Routine pushes to `main` and feature branches, tags and pull requests no longer start a build. Remove manual dispatch. Keep the full test suite and verify the portable ZIP before uploading it and its SHA-256 checksum.
+- Start [Windows CI](docs/development.md#version-tag-builds) only for newly pushed `vX.Y.Z` and `vX.Y.Z-rc.N` tags. Branch pushes, including `prod`, no longer trigger builds. Check the exact tag against `Cargo.toml` before Rust setup and retain the full test suite, portable ZIP verification and SHA-256 upload.
 
 - [Select and arrange Flow topics](docs/flow.md#selection-and-arrangement) with Ctrl/Shift clicks, a box or Ctrl+A. Edit mixed styles, drag a selection, tidy rows or columns and align or distribute cards. Snap to nearby edges, centers and equal gaps, hold Alt for manual placement or Space to pan. Equal gaps check available space at whole-unit precision. Mixed-script labels can use additional installed Han or Hangul fonts.
 
@@ -737,7 +737,7 @@ Implemented changes since 0.21.0, grouped by their current behavior. Git history
 
 - Replace exhaustive PS-common parity as the product acceptance baseline with maintainer-defined painting requirements: multi-layer Liquify, shared adjustments bound to explicit layers, convenient groups, layer search and symmetry editing. Preserve the prior comparison checklist as reference and existing implementations/compatibility. Define target/operator/preview/Undo/replay and performance evidence gates, align the roadmap, four READMEs and agent/ownership guides, and keep replacement autonomous execution inactive pending explicit direction. This is planning, not implementation or runtime validation of the requested tools.
 
-- Prefer CI-backed continuous development: author tests with complete feature increments, keep local checks focused, push reviewable changes to `main` and use `prod` for full CI. Track exact-commit failures and repair them without presenting pending checks as passed; retain separate screenshot/tablet evidence. Document the maintainer's standing push authorization and preserve running validation while GitHub may replace an older pending head under its concurrency policy.
+- Keep local checks focused and push reviewable changes to `main` within the maintainer's standing authorization. Track full CI results for the tagged commit, fix failures in follow-up commits and retain separate screenshot and tablet evidence.
 
 - Prioritize illustration workflows in the roadmap and Photoshop-common plan: reliable blending/masks, linked multi-layer movement/transforms, ordered adjustment layers, brush quality and bounded native Liquify. Retain text, complex photography and layered interchange as later backlog work; specify shared execution, undo/replay and performance gates without marking planned features available.
 

@@ -256,7 +256,7 @@ Historical checkboxes below and in the comparison guide do not override this tab
   reflected displacement, axis deduplication and consistent preview/Undo semantics.
 
 Commit and push coherent stages to `main` with focused local checks.
-Use [prod builds](docs/development.md#automatic-prod-builds) for full Windows,
+Use [version tag builds](docs/development.md#version-tag-builds) for full Windows,
 native, headless and transport checks. Record the tested commit and keep hardware
 measurements separate. A passing foundational API or prototype alone does not close an R1/R2
 artist-workflow gate. Update [requirements](docs/painting-requirements.md), current

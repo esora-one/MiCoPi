@@ -1,8 +1,7 @@
 # Development and Verification
 
-Only a push to the `prod` branch starts [Windows CI](#automatic-prod-builds).
-Use focused local checks on `main` and feature branches. A newer push to
-`prod` can replace a pending run while the active run finishes. Record the
+Push a new [version tag](#version-tag-builds) to start Windows CI. Use
+focused local checks for branch and pull request work. Record the tag,
 tested commit and run URL. CI uses headless transport smokes and egui unit
 tests. Interactive Windows capture scripts run separately.
 
@@ -86,17 +85,32 @@ For documentation-only changes, run the repository checker and `git diff --check
 
 After building, `python scripts/package.py` creates the portable ZIP from versioned binaries, source-controlled default manifests, current documentation and examples. It excludes personal configuration and historical screenshots. Archive entries use stable ordering and timestamps. This packages locally and does not publish a release.
 
-### Automatic prod builds
+### Version tag builds
 
-Develop on `main`. To request a Windows build, push a reviewed commit that
-contains the current workflow to `refs/heads/prod`. For example, from a
-verified local `main` checkout with authorization to update `prod`, run
-`git push origin HEAD:refs/heads/prod`. This creates the remote branch on
-the first push. Later pushes must advance the branch to a new commit.
+Develop on `main`. On a reviewed commit containing this workflow, use an
+annotated tag for the version you want to build.
 
-Opening or updating a pull request, pushing a tag or another branch,
-and deleting `prod` do not build. Merging into `prod` updates that branch
-and starts CI. The workflow has no manual dispatch trigger.
+| Build | New tag | Root `Cargo.toml` → `package.version` |
+| --- | --- | --- |
+| Stable | `v0.22.0` | `0.22.0` |
+| Release candidate | `v0.22.0-rc.1` | `0.22.0-rc.1` |
+
+Only push the requested tag after authorization. For example, with the
+candidate version above already committed and verified, run
+
+```powershell
+git tag -a v0.22.0-rc.1 -m "MiCoPi 0.22.0 release candidate 1"
+git push origin refs/tags/v0.22.0-rc.1
+```
+
+The workflow filters pushes to `vX.Y.Z` and `vX.Y.Z-rc.N`. Each component
+is a decimal integer without leading zeros. After checkout,
+`python scripts/package-ci.py --check-tag` checks `GITHUB_REF` against the
+root package version, including any candidate suffix. A mismatch fails
+before Rust setup. Branch pushes (including `main` and `prod`), pull
+requests and unrelated tags do not trigger this workflow. The Windows job
+skips tag updates and deletions. There is no manual dispatch. For fixes,
+use a new reviewed version and leave existing tags in place.
 
 The first full Windows packaging pipeline passed for `6703685` in
 [run 43882360623](https://github.com/kiochan/MiCoPi/actions/runs/43882360623),
@@ -106,7 +120,7 @@ availability is temporary under the retention policy below.
 
 After the checks pass, the Windows job stages its tested release executables and matching native DLLs, verifies the extracted portable build, and uploads a development ZIP to [GitHub Actions](https://github.com/esora-one/MiCoPi/actions/workflows/ci.yml). Packaging leaves the version, tags and GitHub Releases unchanged.
 
-Open a successful `prod` run and use its **Artifacts** section or the download link in the run summary. Download `MiCoPi-<version>-<commit>-Windows-x64.zip` and extract the **entire** archive before launching `MiCoPi.exe`. The CLI is `micopi-cli.exe`. Artifacts are retained for **30 days**, subject to repository retention settings; downloading requires a GitHub account. The ZIP is uploaded directly, without another ZIP wrapped around it. Its `.zip.sha256` checksum is a separate artifact. `BUILD-INFO.json` records the full commit, CI run, Windows target, redistributable version and executable/DLL SHA-256 hashes. These are development builds, not reviewed releases.
+Open the successful run for the version tag and use its **Artifacts** section or the download link in the run summary. Download `MiCoPi-<version>-<commit>-Windows-x64.zip` and extract the **entire** archive before launching `MiCoPi.exe`. The CLI is `micopi-cli.exe`. Artifacts are retained for **30 days**, subject to repository retention settings; downloading requires a GitHub account. The ZIP is uploaded directly, without another ZIP wrapped around it. Its `.zip.sha256` checksum is a separate artifact. `BUILD-INFO.json` records the full commit, CI run, Windows target, redistributable version and executable/DLL SHA-256 hashes. Publishing a GitHub Release is a separate step.
 
 The package includes source-controlled default plugin manifests, all declared native plugin DLLs, global English/Chinese/Japanese/Korean catalogs, owner-scoped plugin catalogs, documentation, examples, icons and verified dependency notices. It excludes personal settings, artwork, toolchains and incompatible test DLLs. `scripts/package-ci.py` stages into a fresh temporary directory rather than reusing a developer's `dist/` installation; it never rebuilds the tested binaries. The workflow discovers the installed Visual Studio **x64 release CRT redistributables**, packages them beside the executable and records their version. See Microsoft's [redistribution documentation](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170) for the app-local deployment model and applicable terms. Windows 10/11 system components, GPU drivers/OpenGL support and system CJK fonts remain operating-system dependencies.
 
@@ -117,12 +131,12 @@ Builds stage dependency notices through the offline license collector; its sourc
 ### Website development bundle
 
 The website can serve the same tested ZIP through the MiCoPi development catalogue.
-Use the ZIP and its matching `.zip.sha256` file from one successful `prod` run.
+Use the ZIP and its matching `.zip.sha256` file from the same successful version tag run.
 Check the full commit on that run independently of the files. Keep both original
 filenames in one directory and run the offline adapter with Python 3.11 or newer.
 
 ```powershell
-python scripts/package-website.py --zip <path-to-verified-zip> --commit <40-character-prod-commit>
+python scripts/package-website.py --zip <path-to-verified-zip> --commit <40-character-tagged-commit>
 ```
 
 The adapter checks the SHA-256 sidecar, archive identity, platform, development

@@ -1,4 +1,4 @@
-"""Stage a clean, already-tested MSVC build and produce a traceable portable ZIP."""
+"""Verify a version tag or package an already-tested MSVC build as a portable ZIP."""
 import argparse
 import hashlib
 import importlib.util
@@ -12,6 +12,8 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+NUMBER = r'(?:0|[1-9][0-9]*)'
+VERSION_TAG = re.compile(rf'refs/tags/v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.{NUMBER})?')
 CRT = re.compile(r'(?:concrt140|vccorlib140|msvcp140(?:_[a-z0-9_]+)?|vcruntime140(?:_[a-z0-9_]+)?)\.dll', re.I)
 
 
@@ -40,16 +42,32 @@ def runtime_files(directory):
     return files
 
 
+def check_version_tag(ref, version):
+    if not VERSION_TAG.fullmatch(ref):
+        raise ValueError('Expected a vX.Y.Z or vX.Y.Z-rc.N tag without leading zeros')
+    if ref != f'refs/tags/v{version}':
+        raise ValueError(f'Tag {ref} does not match Cargo.toml package.version {version}')
+
+
 def main():
-    parser = argparse.ArgumentParser(__doc__)
-    parser.add_argument('--crt', type=Path, required=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--crt', type=Path, help='Package the build with this x64 CRT directory')
+    mode.add_argument('--check-tag', action='store_true', help='Check GITHUB_REF against Cargo.toml and exit')
     parser.add_argument('--build', type=Path, default=ROOT/'target/release')
     parser.add_argument('--output', type=Path, default=ROOT/'target/artifacts')
     args = parser.parse_args()
+    version = tomllib.loads((ROOT/'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+    if args.check_tag:
+        try:
+            check_version_tag(os.environ.get('GITHUB_REF', ''), version)
+        except ValueError as error:
+            parser.error(str(error))
+        print(f'Verified version tag v{version}')
+        return
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     if not re.fullmatch('[0-9a-f]{40}', commit) or os.environ.get('GITHUB_SHA', commit) != commit:
         raise ValueError('Checkout does not match the CI commit')
-    version = tomllib.loads((ROOT/'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
     if not re.fullmatch(r'[0-9A-Za-z.+-]+', version):
         raise ValueError('Unsafe version in package filename')
     crt = runtime_files(args.crt)
