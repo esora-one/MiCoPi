@@ -32,7 +32,7 @@ pub(super) fn show(
                     let w = if wide { (width - 2. * gap) / 3. } else { width };
                     for (dest, description) in [
                         (Destination::Paint, "Draw and edit artwork"),
-                        (Destination::Flow, "Explore a mind map"),
+                        (Destination::Flow, "Create a mind map"),
                         (Destination::Note, "Read Markdown notes"),
                     ] {
                         let (rect, response) =

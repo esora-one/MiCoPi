@@ -1,6 +1,6 @@
 # MiCoPi
 
-[MiCoPi Home](docs/suite.md) opens Paint, Flow and Note. Return to your artwork in Paint, browse Markdown headings as a mind map in Flow or read the same source with an outline in Note. Flow and Note are read-only previews.
+[MiCoPi Home](docs/suite.md) opens Paint, Flow and Note. Return to your artwork in Paint, [edit a mind map in Flow](docs/flow.md) or read Markdown in Note. Flow imports headings as editable branches and saves independent `.micoflow` files.
 
 [Named workspace layouts](docs/workspace-layouts.md) add Save, explicit Update,
 Switch and Delete through the Workspace menu, command search and attached MCP.

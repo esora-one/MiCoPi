@@ -13,7 +13,11 @@ the transient report separately from document metadata.
 revision, bounded outcomes and registered Session handlers.
 `src/application/flow/storage.rs` checks and publishes versioned files via the
 shared sibling writer in `src/application/codec.rs`. The workbench manifest
-exposes the commands and `workbench.flow` state.
+exposes the commands and `workbench.flow` state. In `src/desktop/suite/`,
+`map.rs` owns the Flow toolbar, inline drafts, selection and keyboard routing.
+`map/layout.rs` computes visible tree positions and `map/canvas.rs` draws and
+hit-tests nodes and drop targets. `flow.rs` retains the read-only heading view.
+The suite hands file choices and discard checks to the Windows desktop bridge.
 
 Drawing latency counters live in `src/application/drawing_performance.rs`, outside
 document state, history and replay metadata. `src/plugins/windows.rs` exposes

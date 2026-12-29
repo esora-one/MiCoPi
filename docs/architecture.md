@@ -24,11 +24,13 @@ independent of Paint. Direct Flow edits bypass the Paint journal. Paint
 transactions reject Flow mutations. The workbench registry exposes the tree
 through `flow.state` and the `workbench.flow` resource.
 
-[MiCoPi Home](suite.md) routes one desktop between Paint and two read-only views
-of a bounded Markdown snapshot. The desktop continues to service the Paint
-Session, IPC, replay writer and locale watcher. Only the Paint frame renders
-its docks and handles painting shortcuts. Suite navigation has a transient
-presentation report outside the recorded UI metadata.
+[MiCoPi Home](suite.md) routes one desktop between Paint, the Flow editor
+and Note. Flow can preview the same bounded Markdown snapshot as Note and
+explicitly copy its headings into a new tree. Inline text and drag targets
+are local drafts. Each final change crosses the Session action boundary.
+The desktop continues to service IPC, the replay writer and locale watcher.
+Only the Paint frame renders its docks and handles painting shortcuts.
+Suite navigation reports stay outside the recorded UI metadata.
 
 The [workspace domain decomposition](workspace-domains.md) separates a proposed
 Painting/Layout/Video shell from document ownership, versioned asset publication

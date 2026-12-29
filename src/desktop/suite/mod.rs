@@ -5,12 +5,15 @@ use serde_json::{json, Value};
 
 mod flow;
 mod home;
+mod map;
 mod note;
 
 pub(super) struct Suite {
     pub(super) active: Destination,
     preview: Option<Preview>,
-    flow: flow::View,
+    outline: flow::View,
+    show_outline: bool,
+    map: map::View,
     note: note::View,
     launch_action: Option<Action>,
     error: Option<&'static str>,
@@ -35,24 +38,47 @@ impl Suite {
             active,
             launch_action: None,
             preview: None,
-            flow: Default::default(),
+            outline: Default::default(),
+            show_outline: false,
+            map: Default::default(),
             note: Default::default(),
             error: None,
         }
     }
 
-    pub(super) fn window_title(&self, artwork: &str, dirty: bool) -> String {
-        let marker = if dirty { "* " } else { "" };
-        match self.active {
-            Destination::Paint => format!("{marker}{artwork} — MiCoPi Paint"),
-            Destination::Home => format!("{marker}{}", crate::i18n::text("MiCoPi Home")),
+    pub(super) fn window_title(
+        &self,
+        artwork: &str,
+        dirty: bool,
+        flow: &crate::application::flow::Flow,
+    ) -> String {
+        let map_dirty = flow.dirty() || self.map.has_draft();
+        let mut title = match self.active {
+            Destination::Paint => {
+                format!("{}{artwork} — MiCoPi Paint", if dirty { "* " } else { "" })
+            }
+            Destination::Home => crate::i18n::text("MiCoPi Home").into_owned(),
+            Destination::Flow if !self.show_outline => {
+                let name = flow
+                    .path()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Untitled.micoflow");
+                format!("{}{name} — MiCoPi Flow", if map_dirty { "* " } else { "" })
+            }
             product => format!(
-                "{} — MiCoPi {}{}",
+                "{} — MiCoPi {}",
                 self.preview.as_ref().map_or("", |p| &p.name),
-                label(product),
-                if dirty { "  ·  Paint *" } else { "" }
+                label(product)
             ),
+        };
+        if dirty && self.active != Destination::Paint {
+            title.push_str("  ·  Paint *");
         }
+        if map_dirty && (self.active != Destination::Flow || self.show_outline) {
+            title.push_str("  ·  Flow *");
+        }
+        title
     }
 
     fn open_preview(&mut self, path: &std::path::Path) -> Result<(), &'static str> {
@@ -64,7 +90,7 @@ impl Suite {
         let file = std::fs::File::open(path).map_err(|_| "Cannot read this Markdown file.")?;
         let preview = Preview::read(name, file)?;
         self.preview = Some(preview);
-        self.flow = Default::default();
+        self.outline = Default::default();
         self.note = Default::default();
         Ok(())
     }
@@ -81,7 +107,7 @@ fn label(dest: Destination) -> &'static str {
 
 impl Studio {
     pub(super) fn flow_unsaved(&self) -> bool {
-        self.editor.session.flow().dirty()
+        self.editor.session.flow().dirty() || self.suite.map.has_draft()
     }
 
     pub(super) fn confirm_discard_flow(&self) -> bool {
@@ -117,7 +143,10 @@ impl Studio {
             })
             || self.preview.is_some()
             || self.editor.native.as_ref().is_some_and(Native::is_sizing)
-            || ctx.input(|i| i.pointer.any_down());
+            || ctx.input(|i| i.pointer.any_down())
+            || (self.suite.active == Destination::Flow
+                && destination != Destination::Flow
+                && !self.suite.map.finish(&mut self.editor.session));
         if blocked {
             let error = "Finish the current interaction before switching products.";
             self.editor.status = error.into();
@@ -181,6 +210,45 @@ impl Studio {
         );
     }
 
+    fn map_file(&mut self, command: map::FileCommand) {
+        use map::FileCommand::*;
+        let (action, args) = match command {
+            Outline => {
+                self.suite.show_outline = true;
+                return;
+            }
+            New => ("flow.new", json!({"discard":true})),
+            Open | SaveAs => {
+                let Some(path) = self
+                    .editor
+                    .native
+                    .as_ref()
+                    .and_then(|n| n.flow_dialog(command == SaveAs))
+                else {
+                    return;
+                };
+                let Some(path) = path.to_str() else {
+                    self.suite.map.error = Some("Choose a regular .micoflow file.".into());
+                    return;
+                };
+                if command == Open {
+                    ("flow.open", json!({"path":path,"discard":true}))
+                } else {
+                    // The native save dialog uses OFN_OVERWRITEPROMPT.
+                    (
+                        "flow.save",
+                        json!({"path":path,"overwrite":std::path::Path::new(path).exists()}),
+                    )
+                }
+            }
+        };
+        if command == SaveAs || self.confirm_discard_flow() {
+            self.suite
+                .map
+                .execute(&mut self.editor.session, action, args);
+        }
+    }
+
     pub(super) fn suite_frame(&mut self, ctx: &Context) {
         self.service_native_capture_waits(ctx, &[]);
         // OS close and explicit attached commands still use the host's normal guards.
@@ -189,6 +257,8 @@ impl Studio {
         let a = &self.editor.settings.ui;
         let c = theme::Colors::new(a);
         let mut next = None;
+        let mut file_command = None;
+        let mut import = false;
         CentralPanel::default()
             .frame(
                 Frame::new()
@@ -214,8 +284,28 @@ impl Studio {
                     );
                     return;
                 }
+                if self.suite.active == Destination::Flow && !self.suite.show_outline {
+                    file_command = ui
+                        .push_id("flow-editor", |ui| {
+                            self.suite.map.show(ui, a, &c, &mut self.editor.session)
+                        })
+                        .inner;
+                    return;
+                }
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(a.panel_padding);
+                    if self.suite.active == Destination::Flow {
+                        if ui.button(tr("Back to map")).clicked() {
+                            self.suite.show_outline = false;
+                        }
+                        if ui
+                            .button(tr("Use as map"))
+                            .on_hover_text(tr("Import Markdown Headings"))
+                            .clicked()
+                        {
+                            import = true;
+                        }
+                    }
                     if ui.button(tr("Open Markdown…")).clicked() {
                         if let Some(path) = self
                             .editor
@@ -239,11 +329,26 @@ impl Studio {
                 ui.add_space(a.panel_padding);
                 let preview = self.suite.preview.as_ref().unwrap();
                 ui.push_id(self.suite.active, |ui| match self.suite.active {
-                    Destination::Flow => self.suite.flow.show(ui, a, &c, preview),
+                    Destination::Flow => self.suite.outline.show(ui, a, &c, preview),
                     Destination::Note => self.suite.note.show(ui, a, &c, preview),
                     _ => unreachable!(),
                 });
             });
+        if let Some(command) = file_command {
+            self.map_file(command);
+            ctx.request_repaint();
+        }
+        if import && self.confirm_discard_flow() {
+            if let Some(preview) = &self.suite.preview {
+                self.suite.show_outline = false;
+                self.suite.map.execute(
+                    &mut self.editor.session,
+                    "flow.import",
+                    json!({"markdown":preview.lines.join("\n"),"discard":true}),
+                );
+                ctx.request_repaint();
+            }
+        }
         if let Some((dest, action)) = next {
             if self
                 .editor

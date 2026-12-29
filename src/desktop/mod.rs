@@ -1736,9 +1736,11 @@ impl eframe::App for Studio {
             .and_then(|p| p.file_name())
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| crate::i18n::text("Untitled").into());
-        let title = self
-            .suite
-            .window_title(&name, self.editor.session.doc.dirty);
+        let title = self.suite.window_title(
+            &name,
+            self.editor.session.doc.dirty,
+            self.editor.session.flow(),
+        );
         if self.title != title {
             self.title = title.clone();
             ctx.send_viewport_cmd(ViewportCommand::Title(title));

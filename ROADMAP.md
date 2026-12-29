@@ -38,17 +38,19 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 - [x] **2a. [Flow document](docs/flow.md).** Registered commands for tree edits,
   independent verified Undo/Redo, Markdown heading import, safe versioned files
   and a dirty-close check. Exercise replacement failures and transport parity.
-- [ ] **2b. Flow editor.** Start with a root topic, keyboard child/sibling creation,
-  text editing, reorder/reparent, collapse, automatic layout, pan and zoom.
-  Validate tree invariants, round-trip files, undo grouped changes and export
-  PNG/SVG. Later allow free links, groups, images and drawing references.
-  Flow topics must never execute workflow nodes or alter image composition.
+- [x] **2b. [Flow editor](docs/flow.md).** Keyboard creation, inline text,
+  branch drag and reorder, fold, automatic balanced and rightward layouts,
+  pan, zoom, Undo/Redo and native file controls are implemented in source.
+  Verify real Windows dialogs, IME input and close cancellation separately.
+- [ ] **2c. Flow publishing.** Export PNG/SVG. Later allow free links, groups,
+  images and drawing references. Flow topics must never execute workflow
+  nodes or alter image composition.
 - [ ] **3. Note.** Start with source editing, headings, outline navigation,
   preview and safe Markdown open/save. Preserve unknown syntax and detect
   external edits before replacing a file. Then add local folder search,
   tabs, backlinks, templates, attachments and recovery.
-- [ ] **4. Interoperability.** Convert Markdown headings to Flow branches and
-  export a readable outline. Reference notes, topics and Paint previews with
+- [ ] **4. Interoperability.** Complement heading import with a readable
+  outline export. Reference notes, topics and Paint previews with
   explicit targets, relative paths and missing-file handling. Opening a link
   must not change its source or silently replace an unsaved destination.
 - [ ] **5. Shared extensions.** Extend plugin contributions and MCP discovery

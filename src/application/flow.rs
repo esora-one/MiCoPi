@@ -146,9 +146,28 @@ impl Flow {
         Ok(())
     }
 
+    /// Lay out a prospective insertion without reserving an ID or publishing
+    /// history. Only the revision-checked add action can commit the draft.
+    pub fn preview_add(
+        &self,
+        target: u32,
+        placement: Placement,
+        text: String,
+    ) -> Result<(u32, Tree), ActionError> {
+        let next = self
+            .next_id
+            .checked_add(1)
+            .ok_or_else(|| invalid("Topic ID limit reached."))?;
+        let mut candidate = self.tree.clone();
+        candidate
+            .add(self.next_id, target, placement, text)
+            .map_err(invalid)?;
+        candidate.validate(next).map_err(invalid)?;
+        Ok((self.next_id, candidate))
+    }
+
     fn edit(&mut self, op: Operation, args: &Value) -> Result<(), ActionError> {
         use Operation::*;
-        let mut candidate = self.tree.clone();
         let mut next = self.next_id;
         let id = args["id"].as_u64().unwrap_or_default() as u32;
         let target = args["target"].as_u64().unwrap_or_default() as u32;
@@ -159,25 +178,25 @@ impl Flow {
         };
         let text = || args["text"].as_str().unwrap().to_owned();
         let mut focus = id;
-        match op {
-            FlowAdd => {
-                focus = next;
-                next = next
-                    .checked_add(1)
-                    .ok_or_else(|| invalid("Topic ID limit reached."))?;
-                candidate
-                    .add(focus, target, placement, text())
-                    .map_err(invalid)?;
+        let candidate = if op == FlowAdd {
+            let (new_id, candidate) = self.preview_add(target, placement, text())?;
+            focus = new_id;
+            next += 1;
+            candidate
+        } else {
+            let mut candidate = self.tree.clone();
+            match op {
+                FlowRename => candidate.rename(id, text()).map_err(invalid)?,
+                FlowMove => candidate.relocate(id, target, placement).map_err(invalid)?,
+                FlowDelete => focus = candidate.delete(id).map_err(invalid)?,
+                FlowCollapse => candidate
+                    .collapse(id, args["collapsed"] == true)
+                    .map_err(invalid)?,
+                _ => unreachable!(),
             }
-            FlowRename => candidate.rename(id, text()).map_err(invalid)?,
-            FlowMove => candidate.relocate(id, target, placement).map_err(invalid)?,
-            FlowDelete => focus = candidate.delete(id).map_err(invalid)?,
-            FlowCollapse => candidate
-                .collapse(id, args["collapsed"] == true)
-                .map_err(invalid)?,
-            _ => unreachable!(),
-        }
-        candidate.validate(next).map_err(invalid)?;
+            candidate.validate(next).map_err(invalid)?;
+            candidate
+        };
         if candidate != self.tree {
             let previous = if op == FlowAdd { target } else { id };
             self.undo.push(Outcome::capture(&self.tree, previous));

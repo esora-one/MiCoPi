@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- Create and edit [Flow mind maps](docs/flow.md) through registered actions, JSONL and MCP. Move, reorder, fold and delete branches with independent Undo/Redo, import Markdown headings and save versioned `.micoflow` files. Guard desktop exit and check for external edits before replacing a map.
+- Edit [Flow mind maps](docs/flow.md) directly on the desktop. Add topics with Tab or Enter, edit labels in place, drag whole branches to reparent or reorder, fold branches and switch between balanced and rightward automatic layouts. Undo/Redo and `.micoflow` files stay separate from Paint. File and exit checks protect unsaved maps.
+- Use the same registered Flow actions through JSONL and MCP. Inspect `workbench.flow`, reject stale edits and detect external file changes. Import Note headings into a new map without changing the Markdown source.
 
 - Simulate an 80 ms click in the localized Home card test so the pointer release activates Note within egui's click interval. Report the language and size on failure.
 
 - Exercise Note outline jumps, Flow panning, cursor-anchored zoom, fit and reading position recovery with egui input. Clarify how to switch products on an attached Windows desktop using the CLI.
 
 - Start in [MiCoPi Home](docs/suite.md) and switch between Paint, Flow and Note. Paint keeps the current artwork, dock tree, Undo and drafts. The title-bar close button uses the unsaved-artwork check. Direct startup and registered `suite.switch` and `suite.state` commands support desktop navigation with explicit headless responses.
-- Open a bounded UTF-8 Markdown preview in Note and navigate the same headings as a pannable, zoomable map in Flow. Both views are read-only. The roadmap records subsequent editing and file milestones.
+- Open a bounded UTF-8 Markdown preview in Note and navigate the same headings as a pannable, zoomable map in Flow. Both Markdown views remain read-only alongside the independent map editor.
 
 - Add an offline development catalogue packager for the website. It checks the tested Windows ZIP against its commit and SHA-256 sidecar, preserves the original download bytes and leaves any previous bundle intact on validation failure.
 

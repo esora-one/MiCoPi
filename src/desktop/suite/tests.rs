@@ -268,3 +268,109 @@ fn suite_preview_outline_pan_zoom_and_return_to_source() {
     let out = render(Destination::Note, vec![]);
     assert!(position(&out, "## Act two").y < 60.);
 }
+
+#[test]
+fn suite_flow_edits_survive_navigation_and_protect_exit_without_a_native_prompt() {
+    let mut app = studio();
+    let ctx = Context::default();
+    let size = vec2(1024., 680.);
+    let before = app.editor.session.doc.identity;
+    let revision = app.editor.session.revision;
+    let history = app.editor.session.doc.history_bytes();
+    switch(&mut app, &ctx, Destination::Flow);
+    let _ = frame(&mut app, &ctx, size, vec![], 1.);
+    let _ = frame(
+        &mut app,
+        &ctx,
+        size,
+        vec![Event::Key {
+            key: Key::Tab,
+            physical_key: Some(Key::Tab),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        1.04,
+    );
+    assert!(app.suite.map.has_draft());
+    assert!(app.flow_unsaved());
+    let _ = frame(
+        &mut app,
+        &ctx,
+        size,
+        vec![Event::Text("Storyboard".into())],
+        1.08,
+    );
+    switch(&mut app, &ctx, Destination::Note);
+    assert!(!app.suite.map.has_draft());
+    assert_eq!(
+        app.editor.session.flow().tree().nodes()[1].text,
+        "Storyboard"
+    );
+    let _ = frame(&mut app, &ctx, size, vec![], 1.16);
+    assert_eq!(app.suite.preview.as_ref().unwrap().name, "Lanterns.md");
+    for dest in [Destination::Paint, Destination::Home, Destination::Flow] {
+        switch(&mut app, &ctx, dest);
+        let s = &app.editor.session;
+        assert_eq!(s.doc.identity, before);
+        assert_eq!(s.doc.history_bytes(), history);
+        assert_eq!(s.revision, revision);
+        assert!(s.flow().dirty());
+        assert!(!app.confirm_discard_flow());
+        assert!(app
+            .suite
+            .window_title("Test", false, s.flow())
+            .contains('*'));
+    }
+    app.editor.actions.push(Action::UiCommand(19999));
+    let _ = frame(&mut app, &ctx, size, vec![], 1.24);
+    assert!(!app.allow_close);
+    assert!(app
+        .suite
+        .map
+        .execute(&mut app.editor.session, "flow.undo", json!({})));
+    assert!(!app.flow_unsaved());
+    assert!(app.confirm_discard_flow());
+}
+
+#[test]
+fn suite_flow_import_creates_an_independent_map_and_keeps_note_text_intact() {
+    let mut app = studio();
+    let ctx = Context::default();
+    let size = vec2(960., 680.);
+    switch(&mut app, &ctx, Destination::Flow);
+    let mut time = 1.;
+    let mut click = |app: &mut Studio, label: &str| {
+        let out = frame(app, &ctx, size, vec![], time);
+        let p = position(&out, &crate::i18n::text(label));
+        let _ = frame(
+            app,
+            &ctx,
+            size,
+            vec![Event::PointerMoved(p), press(p, true)],
+            time + 0.04,
+        );
+        let _ = frame(app, &ctx, size, vec![press(p, false)], time + 0.08);
+        time += 0.24;
+    };
+    click(&mut app, "Note outline");
+    assert!(app.suite.show_outline);
+    click(&mut app, "Use as map");
+    assert!(!app.suite.show_outline);
+    assert_eq!(
+        app.editor.session.flow().tree().nodes().len(),
+        example().headings.len()
+    );
+    assert!(app.suite.map.execute(
+        &mut app.editor.session,
+        "flow.node.rename",
+        json!({"id":1,"text":"Changed"})
+    ));
+    assert_eq!(app.suite.preview.as_ref().unwrap().lines, example().lines);
+    click(&mut app, "Note outline");
+    click(&mut app, "Use as map");
+    assert!(app.suite.show_outline);
+    assert_eq!(app.editor.session.flow().tree().nodes()[0].text, "Changed");
+    click(&mut app, "Back to map");
+    assert!(!app.suite.show_outline);
+}

@@ -9,34 +9,39 @@ From Home, Flow and Note, choose a product in the title bar.
 **Paint** returns to the current artwork. **New Canvas** and **Open Artwork**
 request the existing Paint commands, including the unsaved-artwork confirmation.
 If a Paint dialog is still open, return to Paint to finish it first. An asterisk
-in the window title refers to unsaved artwork even while a preview is visible.
-Save the artwork in Paint before quitting.
+marks unsaved work. The title also names changes in another product, for
+example `Paint *` or `Flow *`. Exit checks each unsaved document separately.
 
-Navigation retains one live Paint Session, its history, view, drafts and dock
-tree. Floating panels leave the screen outside Paint and are rebuilt from that
-tree on return. A named layout is still a Paint panel arrangement. Product
-switching does not save a named layout, create a replacement canvas, commit a
-draft or add a Paint Undo step. Finish an active contact before switching.
+Navigation retains Paint's history, view, drafts and dock tree. Floating panels
+leave the screen outside Paint and are rebuilt from that tree on return.
+A named layout is still a Paint panel arrangement. Product switching does
+not save a named layout, create a replacement canvas, commit a Paint draft
+or add a Paint Undo step. Finish an active contact before switching.
 
-The [Flow action API](flow.md) edits and saves a separate mind map via
-JSONL and MCP. A dirty map also triggers a discard check on desktop exit.
+## Flow
 
-## Flow and Note
+[Edit a mind map](flow.md) starting from one central topic, or choose **Open…**
+to resume a `.micoflow` file. Double-click to edit, use Tab to add a child
+and drag a branch to another topic. Choose **Save** before quitting. Switching
+products retains the map, zoom, layout and history. Leaving the editor commits
+valid topic text. Resolve an invalid or conflicting draft before switching.
 
-The first visit shows an example story. Choose **Open Markdown…** in either
-product to read a local UTF-8 file. Both views use that snapshot until another
-file opens successfully. A failed read leaves the last snapshot visible. Open
-the file again to see external changes. Closing the application drops the preview.
+## Note and the Markdown outline
 
-- **Note** displays selectable Markdown source with line numbers. Select a heading
-  in the outline to scroll to its line.
-- **Flow** lays out headings as a forest. Drag to pan, scroll over the map to
-  zoom around the pointer and use **Fit to Window** to recenter. Hover over a
-  truncated topic to see its full title. Very large outlines require panning.
-- Each view retains its navigation while switching. Neither writes files or
-  interprets links, HTML, images, scripts or plugin workflows. Editing, rendered
-  Markdown and saved recent files remain on the
-  [roadmap](../ROADMAP.md).
+**Note** displays selectable Markdown source with line numbers. Select a heading
+in the outline to scroll to its line. In Flow, choose **Note outline** to
+browse the same headings as a read-only forest. Drag to pan, scroll to zoom
+and choose **Fit to Window** to recenter. The first visit shows an example
+story. Choose **Open Markdown…** in either reader to open a local UTF-8 file.
+
+Both readers use that snapshot until another file opens successfully. A failed
+read keeps the last snapshot visible. Open it again to see external changes.
+Closing the application drops the preview. Neither reader writes Markdown or
+interprets links, HTML, images, scripts or plugin workflows.
+
+Choose **Back to map** to resume the current mind map. **Use as map** copies
+the headings into a separate unsaved Flow document after a discard check.
+Edits to the map leave the Note snapshot and the original file alone.
 
 The outline recognizes one to six leading hash marks followed by a space or tab,
 up to three spaces of indentation, and skips backtick and tilde fenced blocks.

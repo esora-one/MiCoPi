@@ -347,6 +347,17 @@ def main():
                     break
                 assert time.monotonic() < deadline, state
                 time.sleep(.05)
+            if dest == "flow":
+                topic = call("flow.node.add", dict(target=1, text="港の灯り"))["result"]
+                assert topic["dirty"] and topic["can_undo"]
+                current = call("context.read", dict(resources=["workbench.flow"]))["result"]
+                assert current["resources"]["workbench.flow"]["value"]["nodes"][-1]["text"] == "港の灯り"
+                saved = call("flow.save", dict(path=str(output / "attached.micoflow")))["result"]
+                assert not saved["dirty"]
+            if dest == "note":
+                assert call("flow.undo", {})["result"]["node_count"] == 1
+                assert not call("flow.redo", {})["result"]["dirty"]
+        assert call("flow.state", {})["result"]["nodes"][-1]["text"] == "港の灯り"
         after_suite = call("canvas.state", {})["result"]
         # The presentation report changes while the painting must remain identical.
         assert {k: v for k, v in after_suite.items() if k != "ui"} == {

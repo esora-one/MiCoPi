@@ -42,6 +42,7 @@ def verify(cli, folder):
             request('flow.save', path=str(file)),
             request('flow.new'),
             request('flow.open', path=str(file)),
+            request('context.read', resources=['workbench.flow']),
             request('flow.state'),
             request('canvas.state'),
         ]
@@ -54,6 +55,7 @@ def verify(cli, folder):
     assert len(steps) == len(results) and all(row['ok'] for row in results)
     expected = [row['data']['result'] for row in results]
     assert expected[0] == expected[-1]
+    assert expected[-3]['resources']['workbench.flow'] == dict(ok=True, value=expected[-2])
     assert expected[8]['nodes'] == expected[-2]['nodes']
     assert expected[9]['node_count'] == expected[11]['node_count'] == 2
     assert expected[10]['node_count'] == expected[12]['node_count'] == 4

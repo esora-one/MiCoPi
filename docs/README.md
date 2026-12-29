@@ -1,6 +1,6 @@
 # Documentation
 
-[Flow](flow.md) documents the mind map actions, history, file format and overwrite safeguards.
+[Flow](flow.md) covers keyboard and pointer editing, automatic layouts, map history, file safety and the action API.
 
 [MiCoPi Home](suite.md) covers product startup, the Paint return path, read-only Markdown previews in Flow and Note, and attached navigation commands.
 

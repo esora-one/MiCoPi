@@ -4,6 +4,39 @@ A Session owns one mind map alongside its Paint document. A topic is inert
 Unicode text. Editing a map does not draw pixels, run a workflow, interpret
 links or write the Markdown source.
 
+## Editing on the desktop
+
+Choose **Flow** in [MiCoPi Home](suite.md), or run `MiCoPi.exe --product flow`.
+A new document starts with a central topic. Double-click its label, type a
+title and press Enter. Press Tab, type a child topic, then Enter to confirm.
+Press Enter again to start its next sibling.
+
+| Gesture | Result |
+| --- | --- |
+| Click a topic, then F2, or double-click it | Select the entire label for inline editing. Enter or clicking away commits valid text. Esc cancels the draft. |
+| Tab or **+ Child** | Append a child, expanding the parent. Creating and naming a topic is one Undo step. |
+| Enter or **+ Sibling** | Insert after the selected branch. At the root, Enter starts a child. |
+| Arrow keys | Move between visible topics. Follow a branch outward or return toward its parent. |
+| Drop in the middle of a topic | Move the complete branch under it. A highlighted outline shows the target. |
+| Drop at its top or bottom edge | A line marks insertion before or after a sibling. The root accepts only children. Empty or cyclic drops leave the map unchanged. |
+| **Collapse**, **Expand** or a branch's minus/plus button | Hide or reveal all descendants. |
+| Delete or Backspace | Remove the selected branch. Undo restores its full subtree. |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo or redo a map change. The text field handles its own typing history while focused. |
+| Drag the background, scroll, or choose **Fit to Window** | Pan, zoom around the pointer or recenter the full map. |
+| Ctrl+N, Ctrl+O, Ctrl+S or Ctrl+Shift+S | New, Open, Save or Save As. The first save opens a file chooser. |
+
+**Balanced** distributes branches around the root by visible leaf count.
+**Right tree** arranges all branches to the right in file order. Both layouts
+recompute automatically when the tree changes. Layout, zoom and panning stay
+in the current view and never mark the document dirty.
+
+Use **Note outline** to preview a Markdown file, then **Use as map** to copy
+its headings. **Back to map** leaves the preview without importing. New, Open,
+Import and Exit protect unsaved changes. Cancel a discard prompt to return
+and save. When a file changes outside Flow, use Save As with another name.
+If an attached client changes the map during typing, copy the retained draft
+before discarding it and reopening the topic.
+
 ## Actions and public state
 
 [Run the example](../examples/automation/flow.jsonl) from a checkout. Choose
@@ -93,4 +126,6 @@ projects cannot be overwritten.
 Run `cargo test --locked --lib application::flow::` and
 `python scripts/smoke-flow.py --cli target/release/micopi-cli.exe` with a
 matching build. These check tree edits, history, file failures and equivalent
-JSONL/MCP results. Interactive Windows acceptance is separate.
+JSONL/MCP results. Run `cargo test --locked --lib desktop::suite::` with
+matching Windows plugins to cover keyboard, drag, layout, navigation and
+unsaved state. Interactive Windows acceptance is separate.
