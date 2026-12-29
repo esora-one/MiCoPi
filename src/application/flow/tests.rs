@@ -1,4 +1,5 @@
 use super::*;
+mod batch;
 use crate::{application::Action, plugins::Registry};
 
 fn session() -> Session {

@@ -125,9 +125,14 @@ pub fn arrange(tree: &Tree, balanced: bool) -> Vec<Topic> {
 
 impl Topic {
     pub fn size(&self) -> [f32; 2] {
-        let factor = if self.id == ROOT { 1.13 } else { 1. };
-        [WIDTH * factor, HEIGHT * factor]
+        topic_size(self.id)
     }
+}
+
+/// Arrangement and snapping use the same outer edges as the renderer.
+pub(super) fn topic_size(id: u32) -> [f32; 2] {
+    let factor = if id == ROOT { 1.13 } else { 1. };
+    [WIDTH * factor, HEIGHT * factor]
 }
 
 /// Visible topics only. Cross-links never participate in tree traversal.

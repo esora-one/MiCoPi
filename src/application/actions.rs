@@ -256,6 +256,9 @@ pub enum Operation {
     FlowLayout,
     FlowStyle,
     FlowPosition,
+    FlowNodesStyle,
+    FlowNodesTranslate,
+    FlowNodesArrange,
     FlowLinkAdd,
     FlowLinkEdit,
     FlowLinkRemove,
@@ -450,6 +453,9 @@ impl Operation {
                 | Self::FlowLayout
                 | Self::FlowStyle
                 | Self::FlowPosition
+                | Self::FlowNodesStyle
+                | Self::FlowNodesTranslate
+                | Self::FlowNodesArrange
                 | Self::FlowLinkAdd
                 | Self::FlowLinkEdit
                 | Self::FlowLinkRemove

@@ -26,7 +26,9 @@ through `flow.state` and the `workbench.flow` resource. Topic styles, layout,
 free coordinates and directed links are part of the map outcome. Link
 endpoints are stable topic IDs and never change the tree traversal. PNG,
 SVG and the desktop use the same visible geometry. Export is a guarded
-file operation outside map history and Paint replay.
+file operation outside map history and Paint replay. Batch edits resolve an
+explicit set of visible topic IDs on one candidate tree. They share the same
+revision check, validation and verified Undo path as single-topic commands.
 
 [MiCoPi Home](suite.md) routes one desktop between Paint, the Flow editor
 and Note. Flow can preview the same bounded Markdown snapshot as Note and

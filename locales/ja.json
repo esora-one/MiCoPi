@@ -2049,5 +2049,18 @@
   "Remove Topic Connection": "関連線を削除",
   "Export Mind Map": "マインドマップを書き出す",
   "Export scale": "書き出し倍率",
-  "White paper": "白紙"
+  "White paper": "白紙",
+  "Change Topic Styles": "トピックのスタイルを一括変更",
+  "Move Selected Topics": "選択したトピックを移動",
+  "Arrange Selected Topics": "選択したトピックを整列",
+  "Set or clear each style property only once.": "スタイルの各項目は一度だけ設定または解除できます。",
+  "Use Reset style on its own.": "スタイルのリセットは単独で実行してください。",
+  "Choose a style property to change.": "変更するスタイル項目を選んでください。",
+  "Choose existing, visible topics.": "表示されているトピックを選んでください。",
+  "Choose distinct whole topic IDs.": "トピック ID は重複しない整数で指定してください。",
+  "Use a whole map offset.": "移動量は整数で指定してください。",
+  "Select more topics for this arrangement.": "整列するトピックを追加で選択してください。",
+  "Switch to Free layout to arrange topics.": "自由配置に切り替えてから整列してください。",
+  "Not enough space. Use Tidy row or Tidy column.": "間隔が足りません。「横一列」または「縦一列」を使ってください。",
+  "The row or column is too long for the free canvas.": "行または列が自由配置の範囲を超えています。"
 }

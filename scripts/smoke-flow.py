@@ -45,6 +45,17 @@ def verify(cli, folder):
             request('flow.layout', layout='free'),
             request('flow.node.position', id=4, x=-320, y=156, branch=True),
             request('flow.node.style', id=4, style=dict(shape='pill', fill='#A3E5D2', bold=True)),
+            request('flow.node.collapse', id=4, collapsed=False),
+            request('flow.nodes.style', ids=[4, 2], style=dict(stroke='#B93641'), clear=['bold']),
+            request('flow.nodes.translate', ids=[2, 3], dx=20, dy=-40),
+            request('flow.nodes.arrange', ids=[2, 4, 3], mode='top'),
+            request('flow.nodes.arrange', ids=[4, 3, 2], mode='distribute_horizontal_gaps'),
+            request('flow.undo'),
+            request('flow.state'),
+            request('flow.redo'),
+            request('flow.state'),
+            request('flow.node.collapse', id=4, collapsed=True),
+            request('flow.node.position', id=4, x=-320, y=156),
             request('flow.link.add', id=1, target=3),
             request('flow.link.edit', id=1, target=3, label='夜の橋', color='#115588'),
             request('flow.link.remove', id=1, target=3),
@@ -100,6 +111,13 @@ def verify(cli, folder):
     assert nodes[1]['style']['shape'] == 'pill' and nodes[1]['style']['fill'] == '#A3E5D2'
     assert [(n['id'], n['parent']) for n in nodes] == [(1, None), (4, 1), (2, 4), (3, 2)]
     assert nodes[1]['collapsed'] and nodes[-1]['text'] == '橋と川'
+    assert nodes[1]['style']['stroke'] == nodes[2]['style']['stroke'] == '#B93641'
+    assert 'bold' not in nodes[1]['style'] and 'style' not in nodes[3]
+    undone, arranged = [r for step, r in zip(steps, expected) if step['action'] == 'flow.state'][1:3]
+    assert undone['nodes'][2]['position']['x'] == -36
+    assert [n['position'] for n in arranged['nodes'][1:]] == [
+        dict(x=-320, y=116), dict(x=-46, y=116), dict(x=228, y=116)]
+    assert nodes[2]['position'] == arranged['nodes'][2]['position']
     original = file.read_bytes()
     # Use the same path again so every response field, including path, can be compared.
     file.rename(folder / 'jsonl.micoflow')
@@ -116,6 +134,8 @@ def verify(cli, folder):
     assert 'flow.import' in tools and all(step['action'] in tools for step in steps)
     assert tools['flow.node.move']['inputSchema']['properties']['placement']['enum'] == [
         'child', 'before', 'after']
+    assert 'tidy_row' in tools['flow.nodes.arrange']['inputSchema']['properties']['mode']['enum']
+    assert tools['flow.nodes.style']['inputSchema']['properties']['ids']['maxItems'] == 1024
     actual = []
     for i, step in enumerate(steps, 3):
         reply = replies[i]

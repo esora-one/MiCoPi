@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+mod arrange;
+pub use arrange::Arrangement;
 mod design;
 pub mod diagram;
 pub mod layout;

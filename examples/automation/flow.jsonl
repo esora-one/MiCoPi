@@ -13,6 +13,9 @@
 {"action":"flow.layout","args":{"layout":"free"}}
 {"action":"flow.node.position","args":{"id":2,"x":290,"y":-80}}
 {"action":"flow.node.style","args":{"id":2,"style":{"shape":"pill","fill":"#F9DBA6","text":"#3E2531","stroke":"#CA7B42","bold":true}}}
+{"action":"flow.nodes.style","args":{"ids":[6,7],"style":{"fill":"#DBF4EA","shape":"pill"}}}
+{"action":"flow.nodes.translate","args":{"ids":[6,7],"dx":-38,"dy":16}}
+{"action":"flow.nodes.arrange","args":{"ids":[6,7],"mode":"tidy_column"}}
 {"action":"flow.link.add","args":{"id":2,"target":6,"label":"Meets at","color":"#9A5176"}}
 {"action":"flow.save","args":{"path":"target/example-output/lanterns.micoflow"}}
 {"action":"flow.open","args":{"path":"target/example-output/lanterns.micoflow"}}

@@ -826,6 +826,69 @@
       }
     },
     {
+      "id": "flow.nodes.style",
+      "title": "Change Topic Styles",
+      "operation": "flow_nodes_style",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.nodes.translate",
+      "title": "Move Selected Topics",
+      "operation": "flow_nodes_translate",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.nodes.arrange",
+      "title": "Arrange Selected Topics",
+      "operation": "flow_nodes_arrange",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["balanced", "right", "free"]},
+          "link_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "layout", "link_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
       "id": "flow.link.add",
       "title": "Connect Topics",
       "operation": "flow_link_add",

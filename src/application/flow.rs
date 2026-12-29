@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
+mod batch;
 mod export;
 mod storage;
 #[cfg(test)]
@@ -199,6 +200,9 @@ impl Flow {
                         args["reset"] == true,
                     );
                 }
+                FlowNodesStyle | FlowNodesTranslate | FlowNodesArrange => {
+                    focus = batch::Batch::parse(op, args)?.apply(&mut candidate)?;
+                }
                 FlowStyle => candidate
                     .style(id, serde_json::from_value(args["style"].clone())?)
                     .map_err(invalid)?,
@@ -225,6 +229,7 @@ impl Flow {
             let previous = match op {
                 FlowAdd => target,
                 FlowLayout => self.focus,
+                FlowNodesStyle | FlowNodesTranslate | FlowNodesArrange => focus,
                 _ => id,
             };
             self.undo.push(Outcome::capture(&self.tree, previous));
@@ -345,6 +350,9 @@ pub(crate) fn validate_literal(op: Operation, args: &Value) -> Result<(), Action
         }
     }
     match op {
+        Operation::FlowNodesStyle | Operation::FlowNodesTranslate | Operation::FlowNodesArrange => {
+            batch::Batch::parse(op, args)?;
+        }
         Operation::FlowPosition => {
             position(args)?;
         }
@@ -377,21 +385,20 @@ pub(crate) fn schema(op: Operation) -> Value {
     let path = json!({"type":"string","minLength":1,"maxLength":32768,"description":"Path to a .micoflow file"});
     let color = json!({"type":"string","minLength":7,"maxLength":7,"description":"#RRGGBB"});
     let unit = json!({"type":"integer","minimum":-COORD_LIMIT,"maximum":COORD_LIMIT});
+    let style = json!({"type":"object","additionalProperties":false,
+          "description":"Replace the topic style. An empty object restores defaults.",
+          "properties":{"fill":color,"stroke":color,"text":color,"bold":{"type":"boolean"},
+             "shape":{"type":"string","enum":["rounded","rectangle","pill"]},
+             "size":{"type":"string","enum":["small","normal","large"]}}});
     let (mut props, required) = match op {
+        FlowNodesStyle | FlowNodesTranslate | FlowNodesArrange => batch::schema(op, &id, style),
         FlowExport => (export::schema(), vec!["path"]),
         FlowLayout => (
             json!({"layout":{"type":"string","enum":["balanced","right","free"]},
             "reset":{"type":"boolean","default":false,"description":"Forget saved free positions before arranging"}}),
             vec!["layout"],
         ),
-        FlowStyle => (
-            json!({"id":id,"style":{"type":"object","additionalProperties":false,
-          "description":"Replace the topic style. An empty object restores defaults.",
-          "properties":{"fill":color,"stroke":color,"text":color,"bold":{"type":"boolean"},
-             "shape":{"type":"string","enum":["rounded","rectangle","pill"]},
-             "size":{"type":"string","enum":["small","normal","large"]}}}}),
-            vec!["id", "style"],
-        ),
+        FlowStyle => (json!({"id":id,"style":style}), vec!["id", "style"]),
         FlowPosition => (
             json!({"id":id,"x":unit,"y":unit,"branch":{"type":"boolean","default":false}}),
             vec!["id", "x", "y"],

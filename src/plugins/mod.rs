@@ -73,7 +73,8 @@ pub(crate) fn execute(
     match op {
         FlowState | FlowNew | FlowOpen | FlowSave | FlowExport | FlowImport | FlowAdd
         | FlowRename | FlowMove | FlowDelete | FlowCollapse | FlowLayout | FlowStyle
-        | FlowPosition | FlowLinkAdd | FlowLinkEdit | FlowLinkRemove | FlowUndo | FlowRedo => {
+        | FlowPosition | FlowNodesStyle | FlowNodesTranslate | FlowNodesArrange | FlowLinkAdd
+        | FlowLinkEdit | FlowLinkRemove | FlowUndo | FlowRedo => {
             crate::application::flow::execute(session, op, args)
         }
         Liquify => liquify::execute(session, args),

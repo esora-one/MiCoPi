@@ -102,6 +102,9 @@ A workflow or pipeline can still retain its own supplied parameters.
 | `flow.layout` | Choose `layout` from `balanced`, `right` or `free`. Pass `reset: true` to forget stored positions first. |
 | `flow.node.position` | In free mode, set the center of `id` to integer map coordinates `x` and `y` (−131072 to 131072). Add `branch: true` to translate the entire subtree by the same offset. |
 | `flow.node.style` | Replace the `style` of `id`. An empty object restores the default appearance. |
+| `flow.nodes.style` | Patch only named fields on visible `ids`, clear automatic overrides or reset all selected styles. |
+| `flow.nodes.translate` | Move exactly the named `ids` by integer `dx` and `dy` in Free layout. |
+| `flow.nodes.arrange` | Apply an alignment, distribution or tidy `mode` to visible `ids` in Free layout. |
 | `flow.link.add`, `flow.link.edit` | Create or replace the properties of the directed edge from `id` to `target`. Optional `label` (up to 80 characters on one line) and `color` (`#RRGGBB`). |
 | `flow.link.remove` | Remove the directed edge from `id` to `target`. The branch order stays intact. |
 | `flow.undo`, `flow.redo` | Restore one verified map outcome. No file or plugin operation runs during restoration. |
@@ -128,6 +131,43 @@ each retain at most 64 snapshots or 8 MiB of encoded outcomes, whichever
 comes first. A SHA-256 check and tree validation precede each restoration.
 Only current content travels in a file. Returning to saved content clears
 the dirty marker even after Undo.
+
+## Batch edits
+
+Pass an array of distinct, visible topic IDs in `ids`. The first ID suggests
+focus after the edit. A rejected request leaves the entire map and both
+history stacks intact. Each content change advances `flow_revision` once and
+has one Undo step. A no-op keeps the revision and redo history. The caller
+chooses the exact topics to edit. Neither children nor linked neighbors join
+the set automatically.
+
+With `flow.nodes.style`, supply a partial `style` object, an array named
+`clear` containing any of `fill`, `stroke`, `text`, `bold`, or both. Clear
+restores automatic values. Each property can appear only once. To restore
+every default use `reset: true` alone with `ids`. The singular
+`flow.node.style` still replaces a complete style.
+
+```json
+{"action":"flow.nodes.style","args":{"ids":[2,5],"style":{"fill":"#DBF4EA"},"clear":["text"]}}
+{"action":"flow.nodes.translate","args":{"ids":[2,5],"dx":-24,"dy":15}}
+{"action":"flow.nodes.arrange","args":{"ids":[2,5,6],"mode":"distribute_horizontal_gaps"}}
+```
+
+Translate and arrange require `free` layout. Coordinates are integral map
+units. Arrangement uses the same topic rectangles as the canvas, including
+the larger central topic. It rounds final centers to the nearest unit.
+
+| Mode | Minimum | Behavior |
+| --- | --- | --- |
+| `left`, `horizontal_center`, `right` | 2 | Align horizontal positions to the selection bounds. |
+| `top`, `vertical_center`, `bottom` | 2 | Align vertical positions to the selection bounds. |
+| `distribute_horizontal_gaps`, `distribute_vertical_gaps` | 3 | Equalize edge gaps between fixed endpoints. If the span is too short, use a tidy mode. |
+| `distribute_horizontal_centers`, `distribute_vertical_centers` | 3 | Space centers evenly between fixed endpoints. Close centers may overlap. |
+| `tidy_row`, `tidy_column` | 2 | Align and space topics with the normal layout gutters in a single edit. Keep the selection centered where the canvas permits. |
+
+Distribution and tidy sort along the chosen axis, then the other axis, then
+by ID. Reversing the input order leaves the resulting positions unchanged.
+Files retain the existing v1 and v2 formats.
 
 ## Publishing
 

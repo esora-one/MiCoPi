@@ -2049,5 +2049,18 @@
   "Remove Topic Connection": "주제 관계선 삭제",
   "Export Mind Map": "마인드맵 내보내기",
   "Export scale": "내보내기 배율",
-  "White paper": "백지"
+  "White paper": "백지",
+  "Change Topic Styles": "주제 스타일 일괄 변경",
+  "Move Selected Topics": "선택한 주제 이동",
+  "Arrange Selected Topics": "선택한 주제 정렬",
+  "Set or clear each style property only once.": "각 스타일 속성은 한 번만 설정하거나 지울 수 있습니다.",
+  "Use Reset style on its own.": "스타일 초기화는 단독으로 실행하세요.",
+  "Choose a style property to change.": "변경할 스타일 속성을 선택하세요.",
+  "Choose existing, visible topics.": "현재 보이는 주제를 선택하세요.",
+  "Choose distinct whole topic IDs.": "주제 ID는 중복되지 않는 정수여야 합니다.",
+  "Use a whole map offset.": "이동 거리를 정수로 입력하세요.",
+  "Select more topics for this arrangement.": "정렬할 주제를 더 선택하세요.",
+  "Switch to Free layout to arrange topics.": "자유 배치로 전환한 후 주제를 정렬하세요.",
+  "Not enough space. Use Tidy row or Tidy column.": "공간이 부족합니다. 가로 또는 세로로 나란히 배치하세요.",
+  "The row or column is too long for the free canvas.": "행 또는 열이 자유 캔버스 범위를 벗어납니다."
 }

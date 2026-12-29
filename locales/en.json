@@ -2049,5 +2049,18 @@
   "Remove Topic Connection": "Remove Topic Connection",
   "Export Mind Map": "Export Mind Map",
   "Export scale": "Export scale",
-  "White paper": "White paper"
+  "White paper": "White paper",
+  "Change Topic Styles": "Change Topic Styles",
+  "Move Selected Topics": "Move Selected Topics",
+  "Arrange Selected Topics": "Arrange Selected Topics",
+  "Set or clear each style property only once.": "Set or clear each style property only once.",
+  "Use Reset style on its own.": "Use Reset style on its own.",
+  "Choose a style property to change.": "Choose a style property to change.",
+  "Choose existing, visible topics.": "Choose existing, visible topics.",
+  "Choose distinct whole topic IDs.": "Choose distinct whole topic IDs.",
+  "Use a whole map offset.": "Use a whole map offset.",
+  "Select more topics for this arrangement.": "Select more topics for this arrangement.",
+  "Switch to Free layout to arrange topics.": "Switch to Free layout to arrange topics.",
+  "Not enough space. Use Tidy row or Tidy column.": "Not enough space. Use Tidy row or Tidy column.",
+  "The row or column is too long for the free canvas.": "The row or column is too long for the free canvas."
 }

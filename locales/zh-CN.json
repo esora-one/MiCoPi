@@ -2049,5 +2049,18 @@
   "Remove Topic Connection": "移除主题关联",
   "Export Mind Map": "导出思维导图",
   "Export scale": "导出倍率",
-  "White paper": "白纸"
+  "White paper": "白纸",
+  "Change Topic Styles": "批量修改主题样式",
+  "Move Selected Topics": "移动选中主题",
+  "Arrange Selected Topics": "排列选中主题",
+  "Set or clear each style property only once.": "同一项样式只能设置或清除一次。",
+  "Use Reset style on its own.": "请单独使用重置样式。",
+  "Choose a style property to change.": "请选择要修改的样式属性。",
+  "Choose existing, visible topics.": "请选择存在且可见的主题。",
+  "Choose distinct whole topic IDs.": "主题 ID 必须是互不重复的整数。",
+  "Use a whole map offset.": "请输入整数位移量。",
+  "Select more topics for this arrangement.": "请再选几个主题后排列。",
+  "Switch to Free layout to arrange topics.": "请切换到自由布局后排列主题。",
+  "Not enough space. Use Tidy row or Tidy column.": "间距不足，请使用「排成行」或「排成列」。",
+  "The row or column is too long for the free canvas.": "这一行或列超出了自由画布范围。"
 }

@@ -52,7 +52,14 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
   create and edit links on the canvas, and publish either format through the
   desktop file chooser. Verify native Windows dialogs and physical display
   scaling separately from automated keyboard and pointer checks.
-- [ ] **2f. Flow references.** Allow groups, images and drawing references.
+- [x] **2f. [Flow batch edits](docs/flow.md#batch-edits).** Address visible topics by
+  explicit IDs. Patch shared style fields, translate, align and space topics
+  in one verified Undo per change. Reject invalid or stale sets as a unit.
+- [ ] **2g. Flow selection and guides.** Select individual topics or a
+  rectangle, show mixed values, align or distribute in Free layout and
+  snap a dragged selection to nearby edges and centers. Keep selection and
+  guides out of saved files and exports. Verify pan, zoom and cancellation.
+- [ ] **2h. Flow references.** Allow groups, images and drawing references.
   Flow topics must never execute workflow nodes or alter image composition.
 - [ ] **3. Note.** Start with source editing, headings, outline navigation,
   preview and safe Markdown open/save. Preserve unknown syntax and detect
