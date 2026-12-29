@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 mod design;
+pub mod diagram;
 pub mod layout;
 pub use design::*;
 

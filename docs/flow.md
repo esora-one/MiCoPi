@@ -64,6 +64,7 @@ A workflow or pipeline can still retain its own supplied parameters.
 | `flow.new` | Start with one central topic. Optional `text` creates an unsaved named root. |
 | `flow.open` | Replace the map from a validated `.micoflow` file at `path`. |
 | `flow.import` | Build an unsaved map from UTF-8 `markdown` text. One top-level heading becomes the root. Multiple roots get a common central topic. The [outline limits](suite.md) apply. |
+| `flow.export` | Write all visible topics and connections to a PNG or SVG at `path`. See [Publishing](#publishing). |
 | `flow.save` | Write to `path` or the current file. Explicit `overwrite: true` permits replacing an existing or externally changed map. |
 | `flow.node.add` | Insert `text` relative to `target`. The new stable ID is returned as `node_id`. |
 | `flow.node.rename` | Replace the text of `id` with `text`. |
@@ -99,6 +100,36 @@ each retain at most 64 snapshots or 8 MiB of encoded outcomes, whichever
 comes first. A SHA-256 check and tree validation precede each restoration.
 Only current content travels in a file. Returning to saved content clears
 the dirty marker even after Undo.
+
+## Publishing
+
+Call `flow.export` with a `.png` or `.svg` path. Optional `format` must match
+the extension. Use `scale` from 1 through 4 for larger pixel dimensions,
+`theme` of `paper` (default) or `graphite`, and `transparent: true` to
+remove the background. The default scale is 1. Custom topic colors override
+the palette. The output shows the whole visible diagram with a margin.
+Folding hides descendants and their links. Pan, zoom, selection, editing
+controls and the dot grid stay out of both formats.
+
+```json
+{"action":"flow.export","args":{"path":"outline.png","scale":2,"transparent":true}}
+{"action":"flow.export","args":{"path":"outline.svg","expected_flow_revision":12}}
+```
+
+The receipt includes `path`, `format`, `width`, `height`, `bytes`, `sha256`,
+`flow_revision` and visible `node_count` and `link_count`. No save marker,
+history, revision or source path changes. Replacing an existing regular
+output requires `overwrite: true`. Renamed Paint projects and symbolic links
+are protected. PNG is bounded to 16,384 pixels per side and 16,777,216
+total pixels before allocation. Use SVG for larger maps. SVG contains
+vector geometry and escaped text. Each card retains its full label as a
+title when the displayed text is shortened to fit.
+
+The window-free renderer uses the same map units as the desktop and the
+existing locked math, color, font and glyph packages. It uses installed
+system fonts for Latin and CJK text with bundled Latin and emoji fallback.
+Glyph availability and metrics can differ between machines. SVG viewers
+use their local fonts. No fonts or executable content are added to SVG.
 
 ## File format
 

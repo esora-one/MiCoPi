@@ -16,4 +16,6 @@
 {"action":"flow.link.add","args":{"id":2,"target":6,"label":"Meets at","color":"#9A5176"}}
 {"action":"flow.save","args":{"path":"target/example-output/lanterns.micoflow"}}
 {"action":"flow.open","args":{"path":"target/example-output/lanterns.micoflow"}}
+{"action":"flow.export","args":{"path":"target/example-output/lanterns.png","scale":2}}
+{"action":"flow.export","args":{"path":"target/example-output/lanterns.svg"}}
 {"action":"flow.state","args":{}}

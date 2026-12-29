@@ -11,11 +11,14 @@ the transient report separately from document metadata.
 [Flow](flow.md) tree validation and branch operations live in
 `src/engine/flow.rs`. Its `flow/design.rs` validates topic appearance, free
 positions and directed cross-links. `flow/layout.rs` computes visible topics in
-map coordinates and places new topics in free layouts.
+map coordinates and places new topics in free layouts. `flow/diagram.rs`
+defines shared map-space paths, connection labels and topic appearance.
 `src/application/flow.rs` owns the independent map
 revision, bounded outcomes and registered Session handlers.
 `src/application/flow/storage.rs` checks and publishes versioned files via the
-shared sibling writer in `src/application/codec.rs`. The workbench manifest
+shared sibling writer in `src/application/codec.rs`. `src/application/flow/export.rs`
+preflights the output and builds a scene for the window-free font, PNG and
+SVG writers in `src/application/flow/export/`. The workbench manifest
 exposes the commands and `workbench.flow` state. In `src/desktop/suite/`,
 `map.rs` owns the Flow toolbar, inline drafts, selection and keyboard routing.
 `map/canvas.rs` draws and

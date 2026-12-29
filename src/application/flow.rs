@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
+mod export;
 mod storage;
 #[cfg(test)]
 mod tests;
@@ -293,6 +294,7 @@ pub(crate) fn execute(session: &mut Session, op: Operation, args: Value) -> Acti
             replacement.generation = flow.generation + 1;
             *flow = replacement;
         }
+        FlowExport => return export::write(flow, &args),
         FlowSave => {
             let path = args["path"]
                 .as_str()
@@ -358,7 +360,11 @@ pub(crate) fn validate_literal(op: Operation, args: &Value) -> Result<(), Action
         check_text(text).map_err(invalid)?;
     }
     if let Some(path) = args["path"].as_str() {
-        storage::check_path(Path::new(path))?;
+        if op == Operation::FlowExport {
+            export::format(Path::new(path), args)?;
+        } else {
+            storage::check_path(Path::new(path))?;
+        }
     }
     Ok(())
 }
@@ -372,6 +378,7 @@ pub(crate) fn schema(op: Operation) -> Value {
     let color = json!({"type":"string","minLength":7,"maxLength":7,"description":"#RRGGBB"});
     let unit = json!({"type":"integer","minimum":-COORD_LIMIT,"maximum":COORD_LIMIT});
     let (mut props, required) = match op {
+        FlowExport => (export::schema(), vec!["path"]),
         FlowLayout => (
             json!({"layout":{"type":"string","enum":["balanced","right","free"]},
             "reset":{"type":"boolean","default":false,"description":"Forget saved free positions before arranging"}}),

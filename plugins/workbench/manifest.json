@@ -617,6 +617,26 @@
       }
     },
     {
+      "id": "flow.export",
+      "title": "Export Mind Map",
+      "operation": "flow_export",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string"},
+          "format": {"type": "string", "enum": ["png", "svg"]},
+          "width": {"type": "integer"},
+          "height": {"type": "integer"},
+          "bytes": {"type": "integer"},
+          "sha256": {"type": "string"},
+          "flow_revision": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "link_count": {"type": "integer"}
+        },
+        "required": ["path", "format", "width", "height", "bytes", "sha256", "flow_revision", "node_count", "link_count"]
+      }
+    },
+    {
       "id": "flow.import",
       "title": "Import Markdown Headings",
       "operation": "flow_import",

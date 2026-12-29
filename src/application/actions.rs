@@ -246,6 +246,7 @@ pub enum Operation {
     FlowNew,
     FlowOpen,
     FlowSave,
+    FlowExport,
     FlowImport,
     FlowAdd,
     FlowRename,
@@ -439,6 +440,7 @@ impl Operation {
                 | Self::FlowNew
                 | Self::FlowOpen
                 | Self::FlowSave
+                | Self::FlowExport
                 | Self::FlowImport
                 | Self::FlowAdd
                 | Self::FlowRename

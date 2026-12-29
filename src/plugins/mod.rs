@@ -71,9 +71,9 @@ pub(crate) fn execute(
 ) -> crate::application::ActionResult {
     use crate::application::Operation::*;
     match op {
-        FlowState | FlowNew | FlowOpen | FlowSave | FlowImport | FlowAdd | FlowRename
-        | FlowMove | FlowDelete | FlowCollapse | FlowLayout | FlowStyle | FlowPosition
-        | FlowLinkAdd | FlowLinkEdit | FlowLinkRemove | FlowUndo | FlowRedo => {
+        FlowState | FlowNew | FlowOpen | FlowSave | FlowExport | FlowImport | FlowAdd
+        | FlowRename | FlowMove | FlowDelete | FlowCollapse | FlowLayout | FlowStyle
+        | FlowPosition | FlowLinkAdd | FlowLinkEdit | FlowLinkRemove | FlowUndo | FlowRedo => {
             crate::application::flow::execute(session, op, args)
         }
         Liquify => liquify::execute(session, args),

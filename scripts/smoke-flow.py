@@ -1,6 +1,9 @@
 """Exercise the same map through JSONL and MCP without a window or a Paint DLL."""
 import argparse
+import hashlib
 import json
+import struct
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import subprocess
 import tempfile
@@ -50,6 +53,8 @@ def verify(cli, folder):
             request('flow.save', path=str(file)),
             request('flow.new'),
             request('flow.open', path=str(file)),
+            request('flow.export', path=str(file.with_suffix('.png')), scale=2, overwrite=True),
+            request('flow.export', path=str(file.with_suffix('.svg')), overwrite=True),
             request('context.read', resources=['workbench.flow']),
             request('flow.state'),
             request('canvas.state'),
@@ -67,7 +72,23 @@ def verify(cli, folder):
     assert [{k: n[k] for k in ('id', 'text', 'parent', 'collapsed')}
             for n in expected[-2]['nodes']] == expected[8]['nodes']
     for key in ['layout', 'link_count', 'links', 'nodes']:
-        assert expected[-7][key] == expected[-2][key]
+        assert expected[-9][key] == expected[-2][key]
+    def check_export(receipt):
+        blob = Path(receipt['path']).read_bytes()
+        assert len(blob) == receipt['bytes'] and hashlib.sha256(blob).hexdigest() == receipt['sha256']
+        assert receipt['node_count'] == 2 and receipt['link_count'] == 0
+        assert receipt['flow_revision'] == expected[-2]['flow_revision']
+        if receipt['format'] == 'png':
+            assert blob[:8] == b'\x89PNG\r\n\x1a\n'
+            size = struct.unpack('>II', blob[16:24])
+        else:
+            root = ET.fromstring(blob)
+            assert len(root.findall('.//{*}title')) == 2 and b'#A3E5D2' in blob
+            size = int(root.attrib['width']), int(root.attrib['height'])
+        assert size == (receipt['width'], receipt['height'])
+    for receipt in expected[-5:-3]:
+        check_export(receipt)
+    assert expected[-5]['width'] == 2 * expected[-4]['width']
     assert expected[-2]['links'] == [{'from': 1, 'to': 3, 'label': '夜の橋', 'color': '#115588'}]
     assert expected[-2]['layout'] == 'free'
     assert expected[9]['node_count'] == expected[11]['node_count'] == 2
@@ -102,7 +123,9 @@ def verify(cli, folder):
         actual.append((reply.get('structuredContent') or json.loads(reply['content'][0]['text']))['result'])
     assert actual[0] == actual[-1]
     assert actual[1:-1] == expected[1:-1] and file.read_bytes() == original
-    print('Flow JSONL and MCP agree on edits, history, file bytes and clean reopen. Paint unchanged.')
+    for receipt in actual[-5:-3]:
+        check_export(receipt)
+    print('Flow JSONL and MCP agree on edits, history, file bytes, reopen and PNG/SVG. Paint unchanged.')
 
 
 if __name__ == '__main__':

@@ -578,3 +578,145 @@ fn invalid_designs_and_links_roll_back_and_preserve_redo() {
         reject(&mut s, "flow.node.position", json!({"id":1,"x":x,"y":0}));
     }
 }
+
+#[test]
+fn export_visible_map_escapes_text_and_keeps_history_and_source() {
+    let mut s = session();
+    call(
+        &mut s,
+        "flow.new",
+        json!({"text":"<script> & \"夜\" 'story'"}),
+    );
+    let a = add(&mut s, ROOT, "Sketch");
+    let b = add(&mut s, a, "Hidden <item>");
+    let c = add(&mut s, ROOT, "帰り道");
+    call(
+        &mut s,
+        "flow.node.style",
+        json!({"id":a,"style":{"shape":"pill","size":"large","fill":"#113388","stroke":"#55AABB","bold":true}}),
+    );
+    call(
+        &mut s,
+        "flow.link.add",
+        json!({"id":a,"target":c,"label":"A & B","color":"#12AB34"}),
+    );
+    call(
+        &mut s,
+        "flow.link.add",
+        json!({"id":c,"target":b,"label":"not visible"}),
+    );
+    let map = path("source.micoflow");
+    call(&mut s, "flow.save", json!({"path":map}));
+    let stored = std::fs::read(&map).unwrap();
+    call(
+        &mut s,
+        "flow.node.collapse",
+        json!({"id":a,"collapsed":true}),
+    );
+    let before = state(&mut s);
+    let png = path("diagram.PNG");
+    let svg = path("diagram.svg");
+    let vector = call(
+        &mut s,
+        "flow.export",
+        json!({"path":svg,"format":"svg","transparent":true}),
+    );
+    let image = call(
+        &mut s,
+        "flow.export",
+        json!({"path":png,"scale":2,"transparent":true}),
+    );
+    for (r, file) in [(&image, &png), (&vector, &svg)] {
+        let bytes = std::fs::read(file).unwrap();
+        assert_eq!(r["node_count"], 3);
+        assert_eq!(r["link_count"], 1);
+        assert_eq!(r["bytes"], bytes.len());
+        assert_eq!(r["sha256"], format!("{:x}", Sha256::digest(&bytes)));
+        assert_eq!(r["flow_revision"], before["flow_revision"]);
+    }
+    let xml = std::fs::read_to_string(&svg).unwrap();
+    for token in [
+        "&lt;script&gt; &amp; &quot;夜&quot; &apos;story&apos;",
+        "A &amp; B",
+        "#113388",
+        "#55AABB",
+        "stroke-dasharray",
+        "#12AB34",
+        "帰り道",
+        "<polygon",
+        "<text",
+    ] {
+        assert!(xml.contains(token), "{token}");
+    }
+    for token in ["<script>", "Hidden", "not visible", "<image", "href="] {
+        assert!(!xml.contains(token), "{token}");
+    }
+    let img = image::open(&png).unwrap().to_rgba8();
+    assert_eq!(img.width(), vector["width"].as_u64().unwrap() as u32 * 2);
+    assert_eq!(img.height(), vector["height"].as_u64().unwrap() as u32 * 2);
+    assert_eq!(img.get_pixel(0, 0)[3], 0);
+    assert!(img.pixels().any(|p| p.0 == [17, 51, 136, 255]));
+    assert!(img.pixels().any(|p| p.0 == [18, 171, 52, 255]));
+    assert_eq!(state(&mut s), before);
+    assert_eq!(std::fs::read(map).unwrap(), stored);
+    call(&mut s, "flow.undo", json!({}));
+    assert!(!s.flow.dirty());
+    let export = call(
+        &mut s,
+        "flow.export",
+        json!({"path":svg,"overwrite":true,"theme":"graphite"}),
+    );
+    assert_eq!(export["link_count"], 2);
+    assert_eq!(export["node_count"], 4);
+    assert!(s.flow.can_redo());
+    assert!(std::fs::read_to_string(&svg).unwrap().contains("#131217"));
+}
+
+#[test]
+fn export_preflights_size_revision_extension_and_atomic_destination() {
+    let mut s = session();
+    let png = path("test.png");
+    let sentinel = b"keep me";
+    std::fs::write(&png, sentinel).unwrap();
+    for args in [
+        json!({"path":png}),
+        json!({"path":png,"overwrite":true,"format":"svg"}),
+        json!({"path":png,"scale":4.0,"overwrite":true}),
+        json!({"path":png,"scale":5,"overwrite":true}),
+        json!({"path":png,"expected_flow_revision":100,"overwrite":true}),
+        json!({"path":path("no.micoflow")}),
+        json!({"path":path("file:stream.svg")}),
+    ] {
+        reject(&mut s, "flow.export", args);
+    }
+    assert_eq!(std::fs::read(&png).unwrap(), sentinel);
+    let svg = path("test.svg");
+    std::fs::write(&svg, b"MICOPI04not svg").unwrap();
+    reject(&mut s, "flow.export", json!({"path":svg,"overwrite":true}));
+    assert_eq!(std::fs::read(&svg).unwrap(), b"MICOPI04not svg");
+    let dir = path("folder.png");
+    std::fs::create_dir(&dir).unwrap();
+    reject(&mut s, "flow.export", json!({"path":dir,"overwrite":true}));
+    #[cfg(unix)]
+    {
+        let symlink = path("symlink.png");
+        std::os::unix::fs::symlink(&png, &symlink).unwrap();
+        reject(
+            &mut s,
+            "flow.export",
+            json!({"path":symlink,"overwrite":true}),
+        );
+    }
+    add(&mut s, ROOT, "Outlier");
+    call(&mut s, "flow.layout", json!({"layout":"free"}));
+    for d in [6000, 131072] {
+        call(&mut s, "flow.node.position", json!({"id":2,"x":d,"y":d}));
+        assert_eq!(
+            reject(&mut s, "flow.export", json!({"path":png,"overwrite":true})),
+            "flow_export_size"
+        );
+        assert_eq!(std::fs::read(&png).unwrap(), sentinel);
+    }
+    let out = call(&mut s, "flow.export", json!({"path":path("wide.svg")}));
+    assert!(out["width"].as_u64().unwrap() > 131072);
+}

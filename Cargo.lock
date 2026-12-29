@@ -1181,9 +1181,13 @@ dependencies = [
 name = "micopi"
 version = "0.21.0"
 dependencies = [
+ "ab_glyph",
+ "ecolor",
  "eframe",
  "egui-snarl",
  "egui_dock",
+ "emath",
+ "epaint_default_fonts",
  "flate2",
  "image",
  "micopi-plugin-api",
