@@ -1,5 +1,7 @@
 # Documentation
 
+[MiCoPi Home](suite.md) covers product startup, the Paint return path, read-only Markdown previews in Flow and Note, and attached navigation commands.
+
 [Named workspace layouts](workspace-layouts.md) documents Save, explicit Update,
 Switch, Delete, versioned storage, contact guards and pending native evidence.
 

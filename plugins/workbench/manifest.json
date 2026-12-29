@@ -527,6 +527,33 @@
       }
     },
     {
+      "id": "suite.state",
+      "title": "Inspect MiCoPi Products",
+      "operation": "suite_state",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "runtime": {"type": "string"}, "available": {"type": "boolean"},
+          "destinations": {"type": "array", "items": {"type": "string"}},
+          "active": {}, "last_result": {}
+        },
+        "required": ["runtime", "available", "destinations", "active", "last_result"]
+      }
+    },
+    {
+      "id": "suite.switch",
+      "title": "Switch MiCoPi Product",
+      "operation": "suite_switch",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "queued": {"type": "boolean"}, "applied": {"type": "boolean"},
+          "runtime": {"type": "string"}, "status": {"type": "string"}
+        },
+        "required": ["queued", "applied", "runtime", "status"]
+      }
+    },
+    {
       "id": "workspace.layout.apply",
       "title": "Apply Window Layout",
       "operation": "window_layout"

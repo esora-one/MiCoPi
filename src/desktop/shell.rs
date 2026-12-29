@@ -4,9 +4,13 @@ impl Studio {
     pub(super) fn draw_shell(&mut self, ctx: &Context) {
         let a = self.editor.settings.ui.clone();
         let c = theme::Colors::for_context(ctx, &a);
-        let edge = ctx
-            .data(|d| d.get_temp::<f32>(Id::new("workspace-card-left")))
-            .unwrap_or(a.outer_padding);
+        let paint = self.suite.active == Destination::Paint;
+        let edge = if paint {
+            ctx.data(|d| d.get_temp::<f32>(Id::new("workspace-card-left")))
+                .unwrap_or(a.outer_padding)
+        } else {
+            a.outer_padding + a.panel_padding
+        };
         TopBottomPanel::top("title")
             .show_separator_line(false)
             .exact_height(a.title_height + a.outer_padding)
@@ -39,10 +43,17 @@ impl Studio {
                     theme::strong(ctx, 14.),
                     Color32::WHITE,
                 );
+                if ui.interact(mark, ui.id().with("suite-home"), Sense::click())
+                    .on_hover_text(tr("MiCoPi Home")).clicked() {
+                    self.navigate(ctx, Destination::Home);
+                }
                 let menu = Rect::from_min_max(
                     pos2(edge + 38., r.top()),
                     pos2(edge + 382., r.bottom()),
                 );
+                if !paint {
+                    self.suite_navigation(ui, Rect::from_min_max(menu.min, pos2(r.right() - 130., r.bottom())));
+                } else {
                 ui.scope_builder(
                     UiBuilder::new()
                         .max_rect(menu)
@@ -141,6 +152,13 @@ impl Studio {
                                         }
                                     }
                                     ui.set_min_width(a.control_height*10.);
+                                    if title == "File" {
+                                        if ui.button(tr("MiCoPi Home")).clicked() {
+                                            self.navigate(ctx, Destination::Home);
+                                            ui.close();
+                                        }
+                                        ui.separator();
+                                    }
                                     if title == "Workspace" {
                                         self.workspace_menu(ui);
                                         ui.separator();
@@ -182,6 +200,7 @@ impl Studio {
                         });
                     },
                 );
+                }
                 let caption = Rect::from_min_max(pos2(r.right() - 126., r.top()), r.max);
                 for (index, (symbol, hint)) in [
                     ("−", "Minimize"),
@@ -209,14 +228,19 @@ impl Studio {
                         )
                         .on_hover_text(tr(hint));
                     if response.clicked() {
+                        if index == 2 {
+                            // Route title-bar close through the same dirty check as Alt+F4.
+                            ctx.send_viewport_cmd(ViewportCommand::Close);
+                            continue;
+                        }
                         let command=match index {
                             0=>"application.minimize",
-                            1=>if ctx.input(|i|i.viewport().maximized.unwrap_or(false)) {"application.restore"} else {"application.maximize"},
-                            _=>"application.close",
+                            _=>if ctx.input(|i|i.viewport().maximized.unwrap_or(false)) {"application.restore"} else {"application.maximize"},
                         };
                         self.editor.core(command,serde_json::json!({}));
                     }
                 }
+                if !paint { return; }
                 let width = (r.width() - 580.).clamp(180., 400.);
                 let left = (r.center().x - width * 0.5).max(menu.right() + 16.);
                 let search = Rect::from_center_size(

@@ -18,6 +18,12 @@ flowchart TD
 
 ## Boundaries
 
+[MiCoPi Home](suite.md) routes one desktop between Paint and two read-only views
+of a bounded Markdown snapshot. The desktop continues to service the Paint
+Session, IPC, replay writer and locale watcher. Only the Paint frame renders
+its docks and handles painting shortcuts. Suite navigation has a transient
+presentation report outside the recorded UI metadata.
+
 The [workspace domain decomposition](workspace-domains.md) separates a proposed
 Painting/Layout/Video shell from document ownership, versioned asset publication
 and optional media workers. Text and video domains remain planned. The first

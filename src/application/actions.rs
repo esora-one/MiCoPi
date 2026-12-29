@@ -242,6 +242,8 @@ pub enum Operation {
     WindowCommand,
     WindowState,
     WindowLayout,
+    SuiteState,
+    SuiteSwitch,
     WorkspaceSave,
     WorkspaceSwitch,
     WorkspaceDelete,
@@ -769,6 +771,10 @@ impl Operation {
                 vec!["panel", "path"],
             ),
             Self::WindowLayout => (json!({"layout":{"type":"object"}}), vec!["layout"]),
+            Self::SuiteSwitch => (
+                json!({"destination":{"type":"string","enum":crate::ui::suite::Destination::ALL.map(crate::ui::suite::Destination::id)}}),
+                vec!["destination"],
+            ),
             Self::WorkspaceSave => (
                 json!({"name":{"type":"string","minLength":1,"description":"1-64 Unicode characters without surrounding whitespace or control characters"},"replace":{"type":"boolean","default":false}}),
                 vec!["name"],
@@ -868,6 +874,7 @@ impl Operation {
                 | Self::ExportPreview
                 | Self::SettingsRead
                 | Self::WindowState
+                | Self::SuiteState
                 | Self::WorkspaceList
         )
     }

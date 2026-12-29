@@ -20,6 +20,10 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 
 ### Delivery order and acceptance
 
+- [x] [First suite source increment](docs/suite.md) with Home, direct startup,
+  guarded Paint navigation, Flow heading maps and Note source previews.
+  Interactive Windows acceptance and the remaining milestones below stay open.
+
 - [ ] **0. Home.** Start ordinary desktop launches at a keyboard-accessible
   product chooser. Offer direct startup and a return path from each product.
   Keep preview, automation and headless workflows usable. Check narrow and

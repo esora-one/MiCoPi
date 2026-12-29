@@ -20,7 +20,7 @@ and plugin-window foundations rather than embedding a second application.
 | Layout | Prepare Sovia covers, title cards and reusable visual assets | Canvas, typography, alignment and template controls | Painting document initially; editable text requires a separately specified document extension |
 | Video | Arrange visuals, music, timed lyrics and simple motion | Preview, timeline, media list and clip properties | Future versioned video project referencing immutable media |
 
-Painting remains the default. Layout starts with a static cover workflow; advanced
+[MiCoPi Home](suite.md) is the default desktop entry. Paint remains the drawing workspace. Layout starts with a static cover workflow; advanced
 typesetting is deferred. The first video slice is one visual, one music track,
 timed lyrics and transform/opacity animation. General multitrack footage editing,
 multicam, tracking, advanced audio and professional grading are outside that slice.

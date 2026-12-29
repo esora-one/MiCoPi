@@ -7,6 +7,7 @@ pub(super) fn studio() -> Studio {
     editor.workspace = Workspace::default();
     let applied = editor.settings.ui.clone();
     Studio {
+        suite: suite::Suite::new(&mut editor, Destination::Paint),
         pending_group_drag: None,
         capture_writer: Default::default(),
         pending_window_captures: Default::default(),

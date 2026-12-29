@@ -119,7 +119,7 @@ class CaptureChecks:
             # Studio::update sets the root title. Plugin viewports use
             # "MiCoPi — <panel>" or their unique bootstrap title instead.
             workbench = [entry['hwnd'] for entry in roots if not entry['owner'] and
-                         (entry['title'] == 'MiCoPi' or entry['title'].endswith(' — MiCoPi'))]
+                         (entry['title'] == 'MiCoPi' or entry['title'].endswith((' — MiCoPi', ' — MiCoPi Paint')))]
             if len(workbench) == 1:
                 self.client_size(workbench[0])
                 return workbench[0]

@@ -2,7 +2,7 @@
 
 ## Start drawing
 
-Run `MiCoPi.exe` with the bundled `plugins/` directory beside it. Select Brush, choose a color and drag on the canvas. Eraser uses the same pressure and stabilization pipeline. Hover over tool buttons to see names and configured shortcuts. The cursor shows brush size and shape.
+Run `MiCoPi.exe` with the bundled `plugins/` directory beside it. Choose **Paint** in [MiCoPi Home](suite.md), then select Brush, choose a color and drag on the canvas. Eraser uses the same pressure and stabilization pipeline. Hover over tool buttons to see names and configured shortcuts. The cursor shows brush size and shape.
 
 Use File > New Canvas, Open, Save Project or Export PNG. `.mcp` retains layers, image graphs and workflow graphs; PNG exports the composited result with transparency. Undo history is not saved. Image dimensions are limited to 4096 pixels per side, with an additional total document pixel budget.
 

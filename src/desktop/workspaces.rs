@@ -160,7 +160,7 @@ impl Studio {
             .persist(self.current_workspace_snapshot()?, &self.layout_path)
     }
 
-    fn switch_workspace_idle(&self) -> Result<(), String> {
+    pub(super) fn switch_workspace_idle(&self) -> Result<(), String> {
         if self.editor.backend_contact_active()
             || self.editor.transform_contact_active()
             || self.editor.liquify_contact_active()

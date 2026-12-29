@@ -4,6 +4,7 @@ pub mod keymap;
 pub mod palette;
 mod settings;
 pub mod shortcuts;
+pub mod suite;
 pub mod workspace;
 
 pub use workspace::{

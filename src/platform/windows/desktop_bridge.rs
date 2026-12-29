@@ -292,6 +292,11 @@ impl Native {
     pub fn dialog(&self, save: bool, png: bool) -> Option<PathBuf> {
         unsafe { file_dialog(self.hwnd, save, png) }
     }
+    pub fn markdown_dialog(&self) -> Option<PathBuf> {
+        unsafe {
+            super::file_dialog_custom(self.hwnd, false, "", "Markdown\0*.md;*.markdown\0\0", "md")
+        }
+    }
     pub fn preset_dialog(&self, save: bool) -> Option<PathBuf> {
         unsafe {
             super::file_dialog_custom(

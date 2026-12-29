@@ -68,6 +68,7 @@ fn operation_policy(operation: Operation) -> CommandContactPolicy {
             // Runtime steps/graphs remain opaque here. Session owns atomic
             // admission, dry-run semantics and sequential leaf ordering.
             Operation::PipelineRun
+                | Operation::SuiteSwitch
                 | Operation::WorkspaceSwitch
                 | Operation::WorkspaceSave
                 | Operation::WorkspaceDelete

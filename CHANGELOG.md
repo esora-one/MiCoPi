@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Document the MiCoPi suite delivery order, file boundaries and acceptance criteria for Home, Paint, Flow and Markdown-based Note in the roadmap.
+- Start in [MiCoPi Home](docs/suite.md) and switch between Paint, Flow and Note. Paint keeps the current artwork, dock tree, Undo and drafts. The title-bar close button uses the unsaved-artwork check. Direct startup and registered `suite.switch` and `suite.state` commands support desktop navigation with explicit headless responses.
+- Open a bounded UTF-8 Markdown preview in Note and navigate the same headings as a pannable, zoomable map in Flow. Both views are read-only. The roadmap records subsequent editing and file milestones.
 
 - Add an offline development catalogue packager for the website. It checks the tested Windows ZIP against its commit and SHA-256 sidecar, preserves the original download bytes and leaves any previous bundle intact on validation failure.
 

@@ -42,6 +42,7 @@ mod native_windows;
 mod navigator;
 #[path = "../../plugins/compositing/panel.rs"]
 mod nodes;
+mod paint;
 mod panels;
 #[path = "../../plugins/workbench/command_panel.rs"]
 mod plugin_commands;
@@ -55,6 +56,8 @@ mod schema;
 mod selection_gesture;
 pub mod settings;
 mod shell;
+mod suite;
+use crate::ui::suite::Destination;
 #[cfg(test)]
 mod tests;
 mod theme;
@@ -754,6 +757,7 @@ impl Editor {
 }
 
 pub struct Studio {
+    suite: suite::Suite,
     pending_group_drag: Option<Panel>,
     capture_writer: capture_writer::CaptureWriter,
     pending_window_captures:
@@ -915,7 +919,9 @@ impl Studio {
         } else {
             None
         };
+        let suite = suite::Suite::new(&mut editor, Destination::startup(&args));
         Self {
+            suite,
             action_server,
             pending_group_drag: None,
             capture_writer: Default::default(),
@@ -947,6 +953,7 @@ impl Studio {
         let effects = std::mem::take(&mut self.editor.session.ui_effects);
         for effect in effects {
             match effect["id"].as_str() {
+                Some("suite.switch") => self.apply_destination(ctx, &effect["value"]),
                 Some("workspace.named") => {
                     let operation = effect["operation"].as_str().unwrap_or_default();
                     let result = self.apply_named_workspace(operation, &effect["value"]);
@@ -1465,12 +1472,14 @@ impl Studio {
         }
         diagnostics_changed |=
             theme::sync_backdrop(ctx, &self.editor.settings.ui, self.editor.native.as_ref());
+        let previous_screen = self.suite.active;
         if let Some(native) = &self.editor.native {
             let batch = native.drain_canvas_pen(&mut self.editor.packets);
-            if self
-                .dock
-                .find_tab(&Panel::Canvas)
-                .is_some_and(|(s, _, _)| s.is_main())
+            if previous_screen == Destination::Paint
+                && self
+                    .dock
+                    .find_tab(&Panel::Canvas)
+                    .is_some_and(|(s, _, _)| s.is_main())
             {
                 self.editor.note_pen_batch(batch);
             } else {
@@ -1478,175 +1487,17 @@ impl Studio {
             }
         }
         self.consume_ui_effects(ctx);
-        if self.dock.find_tab(&Panel::Canvas).is_none() {
-            self.editor.packets.clear();
-            self.editor.brush_adjust = None;
-            self.editor.symmetry_placement = None;
-            self.editor.canvas = Rect::NOTHING;
-            self.editor.image_rect = Rect::NOTHING;
+        if self.suite.active != Destination::Paint {
+            self.suite_frame(ctx);
+            return;
         }
-        self.editor.shortcuts(ctx);
-        self.run_actions(ctx);
-        self.editor.blocked = self.settings_open
-            || self.editor.palette.is_some()
-            || self.editor.new_open
-            || self.editor.geometry.is_some()
-            || self.editor.export_draft.is_some()
-            || self.editor.transform.is_some()
-            || self.editor.liquify.is_some()
-            || self.editor.command_form.is_some()
-            || self.replay.open;
-        self.editor.contact_draft_allowed = self.editor.contact_draft_modal()
-            && !self.settings_open
-            && (self.editor.palette.is_none() || self.editor.command_palette_open())
-            && !self.editor.new_open
-            && self.editor.export_draft.is_none()
-            && (self.editor.transform.is_none() || self.editor.guarded_transform_modal())
-            && (self.editor.command_form.is_none() || self.editor.guarded_command_form())
-            && !self.replay.open;
-        if self.editor.blocked
-            && !self.editor.contact_draft_allowed
-            && self.editor.movement_gesture.is_some()
-        {
-            self.editor.finish_stroke();
-        }
-        self.editor.headers.clear();
-        self.draw_shell(ctx);
-        let a = self.editor.settings.ui.clone();
-        let colors = theme::Colors::for_context(ctx, &a);
-        if self.dock.translations.tab_context_menu.close_button != crate::i18n::text("Hide Window")
-        {
-            self.dock.translations.tab_context_menu.close_button =
-                localize("Hide Window").into_owned();
-        }
-        if self.dock.translations.tab_context_menu.eject_button != crate::i18n::text("Float Window")
-        {
-            self.dock.translations.tab_context_menu.eject_button =
-                localize("Float Window").into_owned();
-        }
-        let main_docking_bounds = ctx.available_rect();
-        ctx.data_mut(|d| d.insert_temp(Id::new("native-group-main-bounds"), main_docking_bounds));
-        // Render the main tree independently; detached trees belong to real OS viewports.
-        let separate = !ctx.embed_viewports();
-        let mut main = DockState::new(vec![]);
-        if separate {
-            std::mem::swap(main.main_surface_mut(), self.dock.main_surface_mut());
-            main.translations = self.dock.translations.clone();
-        }
-        CentralPanel::default()
-            .frame(
-                Frame::new()
-                    .fill(colors.background)
-                    .inner_margin(Margin::same(a.outer_padding as i8)),
-            )
-            .show(ctx, |ui| {
-                // Card shadows are known only after layout; reserve their slot beneath the dock.
-                let shadows = ui.painter().add(Shape::Noop);
-                let style = native_windows::dock_style(ctx, &a);
-                let can_float = self.dock.iter_surfaces().filter(|s| !s.is_empty()).count() < 32;
-                DockArea::new(if separate { &mut main } else { &mut self.dock })
-                    .id(Id::new("micopi-workspace"))
-                    .style(style)
-                    .draggable_tabs(false)
-                    .show_close_buttons(false)
-                    .show_leaf_close_all_buttons(false)
-                    .show_leaf_collapse_buttons(false)
-                    .show_inside(
-                        ui,
-                        &mut panels::Viewer {
-                            editor: &mut self.editor,
-                            can_float,
-                            native: None,
-                            single_leaf: false,
-                            focused: self.dock_before_focus.is_some(),
-                        },
-                    );
-                let radius = theme::card_radius(&a);
-                let soft = Shadow {
-                    offset: [0, 1],
-                    blur: 6,
-                    spread: 0,
-                    color: colors.shadow.gamma_multiply(0.7),
-                };
-                let cards: Vec<Shape> = self
-                    .editor
-                    .headers
-                    .values()
-                    .map(|h| soft.as_shape(h.card, radius).into())
-                    .collect();
-                ui.painter().set(shadows, Shape::Vec(cards));
-                let rects: Vec<Rect> = self.editor.headers.values().map(|h| h.card).collect();
-                group_bar::splitter_handles(ui, &rects, &a);
-                // The title mark and status dot align with the outermost card edge.
-                if let Some(left) = self
-                    .editor
-                    .headers
-                    .values()
-                    .map(|h| h.card.left())
-                    .min_by(f32::total_cmp)
-                {
-                    ctx.data_mut(|d| d.insert_temp(Id::new("workspace-card-left"), left));
-                }
-            });
-        if separate {
-            std::mem::swap(main.main_surface_mut(), self.dock.main_surface_mut());
-            self.absorb_native_surfaces(main);
-            self.render_native_windows(ctx);
-        }
-        let area = ctx.content_rect();
-        let area_changed = ctx.data_mut(|data| {
-            let key = Id::new("reported-plugin-window-area");
-            let changed = data.get_temp::<Rect>(key) != Some(area);
-            if changed {
-                data.insert_temp(key, area);
-            }
-            changed
-        });
-        if self.editor.session.ui.get("windows.actual").is_none()
-            || (self.layout_changed.is_some() && !self.painting_active())
-            || area_changed
-        {
-            self.report_windows();
-        }
-        if diagnostics_changed || self.editor.session.desktop_diagnostics.is_none() {
-            self.report_diagnostics();
-        }
-        self.settings_window(ctx);
-        self.editor.plugin_command_window(ctx);
-        self.replay_window(ctx);
-        self.editor.palette_ui(ctx);
-        self.new_document_window(ctx);
-        self.editor.canvas_geometry_window(ctx);
-        self.editor.export_window(ctx);
-        self.editor.transform_window(ctx);
-        self.editor.liquify_window(ctx);
-        self.editor.selected_merge_window(ctx);
-        self.run_actions(ctx);
-        let framework_focused = ctx.input(|i| i.focused);
-        if let Some(diagnostics) = self.editor.session.desktop_diagnostics.as_mut() {
-            if diagnostics["framework_focused"].as_bool() != Some(framework_focused) {
-                diagnostics["framework_focused"] = serde_json::json!(framework_focused);
-            }
-        }
-        if !framework_focused
-            && self.editor.input_owned
-            && self
-                .dock
-                .find_tab(&Panel::Canvas)
-                .is_some_and(|(s, _, _)| s.is_main())
-        {
-            self.editor.finish_stroke();
-            self.editor.pen_active = false;
-        }
-        self.editor.release_command_sync();
-        self.editor.push_gui_parameters();
-        self.editor.push_gui_view();
-        let timings = &mut self.editor.session.drawing_performance;
-        if timings.input_count() != prior_input {
-            let now = Instant::now();
-            timings.input_ui.observe(now.duration_since(frame_start));
-            self.last_input_frame = Some(now);
-        }
+        self.paint_frame(
+            ctx,
+            frame_start,
+            prior_input,
+            diagnostics_changed,
+            previous_screen == Destination::Paint,
+        );
     }
 }
 fn encode_dock(dock: &DockState<Panel>) -> Result<String, String> {
@@ -1874,7 +1725,9 @@ impl eframe::App for Studio {
             // Also publish or report failure when the pen is held motionless.
             ctx.request_repaint_after(Duration::from_millis(16));
         }
-        self.checkpoint_layout(ctx);
+        if self.suite.active == Destination::Paint {
+            self.checkpoint_layout(ctx);
+        }
         let name = self
             .editor
             .session
@@ -1883,15 +1736,9 @@ impl eframe::App for Studio {
             .and_then(|p| p.file_name())
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| crate::i18n::text("Untitled").into());
-        let title = format!(
-            "{}{} — MiCoPi",
-            if self.editor.session.doc.dirty {
-                "* "
-            } else {
-                ""
-            },
-            name
-        );
+        let title = self
+            .suite
+            .window_title(&name, self.editor.session.doc.dirty);
         if self.title != title {
             self.title = title.clone();
             ctx.send_viewport_cmd(ViewportCommand::Title(title));

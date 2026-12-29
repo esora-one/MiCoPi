@@ -55,6 +55,8 @@ def main():
     # unavailability without changing the document revision or writing a layout file.
     layout_commands = [dict(action=action, args=dict(name="Smoke Layout")) for action in (
         "workspace.layout.save", "workspace.layout.switch", "workspace.layout.delete")]
+    layout_commands.extend(dict(action="suite.switch", args=dict(destination=d))
+                           for d in ("home", "paint", "flow", "note"))
     layout_script = output / "layouts.jsonl"
     layout_script.write_text("\n".join(json.dumps(c) for c in layout_commands) + "\n", encoding="utf-8")
     layout_run = subprocess.run([str(cli), "run", str(layout_script), "--plugins", str(plugins), "--config-dir", str(profile)], capture_output=True, text=True, encoding="utf-8", timeout=30, check=True)
@@ -283,11 +285,11 @@ def main():
     for action in ("layer.fill", "selection.wand", "selection.grow", "selection.similar"):
         schema = next(t for t in tools if t["name"] == action)["inputSchema"]
         assert schema["properties"]["sample_layer_id"]["minimum"] == 1, action
-    for number in range(40200, 40203):
+    for number in range(40200, 40200 + len(layout_commands)):
         reply = next(r for r in replies if r["id"] == number)["result"]
         value = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
         assert value["result"]["status"] == "presentation_unavailable", value
-    for action in ("workspace.layout.save", "workspace.layout.switch", "workspace.layout.delete", "workspace.layout.list"):
+    for action in ("workspace.layout.save", "workspace.layout.switch", "workspace.layout.delete", "workspace.layout.list", "suite.switch", "suite.state"):
         assert any(t["name"] == action for t in tools), action
     assert any(t["name"] == "quick.blue_stroke" for t in tools), "Custom plugin missing from MCP tools"
     assert any(t["name"] == "native.invert" for t in tools), "Native DLL action missing from MCP tools"
@@ -332,6 +334,24 @@ def main():
                     return result
                 assert time.monotonic() < deadline, result
                 time.sleep(.05)
+        assert call("suite.state", {})["result"]["active"] == "paint"
+        before_suite = call("canvas.state", {})["result"]
+        for dest in ("home", "flow", "note", "paint"):
+            reply = call("suite.switch", dict(destination=dest))["result"]
+            assert reply["queued"] and not reply["applied"], reply
+            deadline = time.monotonic() + 10
+            while True:
+                state = call("suite.state", {})["result"]
+                if state["active"] == dest:
+                    assert state["last_result"]["status"] == "applied", state
+                    break
+                assert time.monotonic() < deadline, state
+                time.sleep(.05)
+        after_suite = call("canvas.state", {})["result"]
+        # The presentation report changes while the painting must remain identical.
+        assert {k: v for k, v in after_suite.items() if k != "ui"} == {
+            k: v for k, v in before_suite.items() if k != "ui"
+        }
         named_layout("save", "Smoke Original")
         call("window.command", dict(panel="brush", operation="hide"))
         deadline = time.monotonic() + 10

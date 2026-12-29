@@ -30,6 +30,8 @@ These instructions apply throughout this repository. Explicit maintainer instruc
 | `plugins/` | Installable packages, manifests, native algorithm source and feature-owned UI adapters |
 | `plugins/<feature>/panel.rs` | Feature UI source compiled into the desktop host |
 | `src/desktop/` | Shared window lifecycle, docking, native viewports, input routing, themes and texture cache |
+| `src/desktop/suite/`, `src/desktop/paint.rs` | Home, Flow and Note views and the Paint frame |
+| `src/ui/suite.rs`, `src/ui/suite/` | Product destinations, startup policy and read-only Markdown outline |
 | `src/platform/` | Windows Ink, window chrome, DPI and native file integration |
 | `src/ui/` | Shared command, shortcut and workspace models |
 | `src/configuration.rs` | Window-free settings validation and persistence |

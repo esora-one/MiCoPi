@@ -1,5 +1,13 @@
 # Project Structure and Ownership
 
+[Suite](suite.md) destination IDs and startup policy live in `src/ui/suite.rs`.
+`src/ui/suite/markdown.rs` builds an immutable source and heading index.
+`src/desktop/suite/` owns Home, Flow and Note presentation and the bundled
+example. The shell shares title controls. `src/desktop/paint.rs` owns the Paint
+frame, dock and canvas input dispatch. The workbench manifest and
+`src/plugins/windows.rs` register and admit product requests. Session holds
+the transient report separately from document metadata.
+
 Drawing latency counters live in `src/application/drawing_performance.rs`, outside
 document state, history and replay metadata. `src/plugins/windows.rs` exposes
 their query-time JSON through existing diagnostics. Recording tile byte views,

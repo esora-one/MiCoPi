@@ -130,6 +130,12 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
         }
         Ui => {
             let id = args["id"].as_str().unwrap();
+            if id.starts_with("suite.") {
+                return Err(ActionError::new(
+                    "invalid_arguments",
+                    "Use suite.switch to change products.",
+                ));
+            }
             if id == "selection.display" {
                 return Err(ActionError::new(
                     "invalid_arguments",

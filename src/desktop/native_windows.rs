@@ -241,7 +241,7 @@ impl Studio {
         true
     }
 
-    fn service_native_capture_waits(&mut self, ctx: &Context, viewports: &[ViewportId]) {
+    pub(super) fn service_native_capture_waits(&mut self, ctx: &Context, viewports: &[ViewportId]) {
         let submitter = self.capture_writer.submitter();
         for (viewport, queue) in &self.pending_window_captures {
             let Some(front) = queue.front() else {

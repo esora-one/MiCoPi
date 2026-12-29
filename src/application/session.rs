@@ -394,6 +394,8 @@ pub struct Session {
     pub(crate) presentation_captures: super::presentation_captures::Captures,
     /// Transient host observations, excluded from document/replay metadata.
     pub(crate) desktop_diagnostics: Option<Value>,
+    pub(crate) suite_active: Option<crate::ui::suite::Destination>,
+    pub(crate) suite_result: Option<Value>,
     pub(crate) drawing_performance: super::drawing_performance::DrawingPerformance,
     pub(crate) stroke: crate::plugins::tools::StrokeEngine,
     pub(crate) events: VecDeque<Event>,
@@ -470,6 +472,8 @@ impl Session {
             ui_effects: VecDeque::new(),
             presentation_captures: Default::default(),
             desktop_diagnostics: None,
+            suite_active: None,
+            suite_result: None,
             drawing_performance: Default::default(),
             stroke: Default::default(),
             events: VecDeque::with_capacity(512),
@@ -545,10 +549,11 @@ impl Session {
             .actions
             .get(&action.action)
             .is_some_and(|d| d.operation == Some(Operation::Pointer));
-        let recordable =
-            self.registry.actions.get(&action.action).is_none_or(|d| {
-                !d.is_read_only() && !d.operation.is_some_and(Operation::is_replay)
-            });
+        let recordable = self.registry.actions.get(&action.action).is_none_or(|d| {
+            !d.is_read_only()
+                && !d.operation.is_some_and(Operation::is_replay)
+                && d.operation != Some(Operation::SuiteSwitch)
+        });
         let deferred = desktop && recordable && self.begin_queued_control(&action)?;
         if recordable && self.read_depth == 0 && !pointer_action && !deferred {
             self.replay_boundary()?;
@@ -638,7 +643,7 @@ impl Session {
             let recording = !deferred
                 && !read_only
                 && !op.is_some_and(Operation::is_replay)
-                && op != Some(Operation::Pointer);
+                && !matches!(op, Some(Operation::Pointer | Operation::SuiteSwitch));
             let atomic_group = matches!(op, Some(Operation::PipelineRun | Operation::WorkflowRun))
                 && args["atomic"] == true;
             if self.atomic_depth != 0
@@ -737,6 +742,7 @@ impl Session {
                                     | Operation::Pointer
                                     | Operation::CaptureWorkspace
                                     | Operation::WindowCapture
+                                    | Operation::SuiteSwitch
                                     | Operation::WorkspaceSave
                                     | Operation::WorkspaceSwitch
                                     | Operation::WorkspaceDelete

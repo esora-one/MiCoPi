@@ -49,6 +49,37 @@ pub fn commands(panel: &PanelDefinition) -> Vec<ActionDefinition> {
     commands
 }
 pub fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResult {
+    if op == Operation::SuiteState {
+        use crate::ui::suite::Destination;
+        return Ok(json!({
+            "runtime":s.runtime, "available":s.runtime=="desktop",
+            "destinations":Destination::ALL.map(Destination::id),
+            "active":s.suite_active.map(Destination::id), "last_result":s.suite_result
+        }));
+    }
+    if op == Operation::SuiteSwitch {
+        if s.runtime != "desktop" {
+            return Ok(
+                json!({"queued":false,"applied":false,"runtime":s.runtime,"status":"presentation_unavailable"}),
+            );
+        }
+        if s.stroke.active() || s.pointer_checkpoint.is_some() {
+            return Err(ActionError::new(
+                "stroke_active",
+                "Finish the current contact before switching products.",
+            ));
+        }
+        if s.ui_effects.len() >= 128 {
+            return Err(ActionError::new(
+                "presentation_queue_full",
+                "Wait for queued presentation commands before retrying",
+            ));
+        }
+        s.ui_effects
+            .push_back(json!({"id":"suite.switch","value":args["destination"]}));
+        s.suite_result = Some(json!({"status":"queued","destination":args["destination"]}));
+        return Ok(json!({"queued":true,"applied":false,"runtime":s.runtime,"status":"queued"}));
+    }
     if op == Operation::WorkspaceList {
         return Ok(json!({"runtime":s.runtime,"available":s.runtime=="desktop",
             "actual":s.ui.get("workspaces.actual"),"last_result":s.ui.get("workspaces.result")}));
@@ -237,6 +268,59 @@ mod tests {
         assert!(s.ui.get("drawing_performance").is_none());
     }
     #[test]
+    fn suite_routes_are_presentation_only_and_validate_targets() {
+        let mut s = Session::new(crate::plugins::Registry::bundled()).unwrap();
+        let switch = |dest: &str| Action::new("suite.switch", json!({"destination":dest}));
+        assert_eq!(s.registry.owners["suite.switch"], "workbench");
+        assert!(s.registry.actions["suite.state"].is_read_only());
+        let state = s.apply(Action::new("suite.state", json!({}))).unwrap();
+        assert_eq!(state["result"]["available"], false);
+        assert!(state["result"]["active"].is_null());
+        for destination in crate::ui::suite::Destination::ALL {
+            let result = s.apply(switch(destination.id())).unwrap();
+            assert_eq!(result["result"]["status"], "presentation_unavailable");
+        }
+        assert!(s.ui_effects.is_empty());
+        assert!(s.journal.is_none());
+        s.runtime = "desktop";
+        let revision = s.revision;
+        let history = s.doc.history_bytes();
+        for args in [
+            json!({}),
+            json!({"destination":"Flow"}),
+            json!({"destination":"paint","name":"wrong"}),
+        ] {
+            assert!(s.apply(Action::new("suite.switch", args)).is_err());
+        }
+        assert!(s.ui_effects.is_empty());
+        let before = s.state();
+        let result = s.apply(switch("flow")).unwrap();
+        assert_eq!(s.state(), before);
+        assert_eq!(result["result"]["queued"], true);
+        assert_eq!(
+            s.ui_effects.pop_front().unwrap(),
+            json!({"id":"suite.switch","value":"flow"})
+        );
+        assert_eq!(s.revision, revision);
+        assert_eq!(s.doc.history_bytes(), history);
+        assert!(s.journal.is_none());
+        assert!(s.apply(Action::new("pipeline.run", json!({"atomic":true,"steps":[{"id":"go","action":"suite.switch","args":{"destination":"note"}}]}))).is_err());
+        assert!(s
+            .apply(Action::new(
+                "ui.dispatch",
+                json!({"id":"suite.switch","value":"flow"})
+            ))
+            .is_err());
+        assert!(s.ui_effects.is_empty());
+        s.ui_effects.resize(128, json!({"id":"pending"}));
+        assert_eq!(
+            s.apply(switch("note")).unwrap_err().code,
+            "presentation_queue_full"
+        );
+        assert_eq!(s.ui_effects.len(), 128);
+    }
+
+    #[test]
     fn workspace_layout_actions_are_discoverable_headless_explicit_and_revision_neutral() {
         let mut s = Session::new(crate::plugins::Registry::bundled()).unwrap();
         let revision = s.revision;
@@ -293,6 +377,14 @@ mod tests {
         .unwrap();
         assert!(s.stroke.active() || s.pointer_checkpoint.is_some());
         let revision = s.revision;
+        assert_eq!(
+            s.apply(Action::new("suite.switch", json!({"destination":"flow"})))
+                .unwrap_err()
+                .code,
+            "stroke_active"
+        );
+        assert!(s.ui_effects.is_empty());
+        assert!(s.stroke.active() || s.pointer_checkpoint.is_some());
         s.apply(Action::new(
             "workspace.layout.save",
             json!({"name":"During contact"}),
