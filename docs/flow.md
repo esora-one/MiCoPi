@@ -27,8 +27,11 @@ Press Enter again to start its next sibling.
 
 **Balanced** distributes branches around the root by visible leaf count.
 **Right tree** arranges all branches to the right in file order. Both layouts
-recompute automatically when the tree changes. Layout, zoom and panning stay
-in the current view and never mark the document dirty.
+recompute automatically when the tree changes. Branch colors follow the
+top-level topic ID when siblings change order. A nested branch inherits its
+new parent’s color. Drag labels stay clear of the active drop target and
+insertion line. Layout, zoom and panning stay in the current view and never
+mark the document dirty.
 
 Use **Note outline** to preview a Markdown file, then **Use as map** to copy
 its headings. **Back to map** leaves the preview without importing. New, Open,

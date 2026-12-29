@@ -339,3 +339,23 @@ fn flow_toolbar_and_node_input_recover_after_invalid_text_and_cancelled_drags() 
     h.click(empty);
     assert_eq!(h.session.flow().tree().nodes()[1].text, "Edited");
 }
+
+#[test]
+fn flow_branch_identity_follows_reordered_topics_and_inherits_a_new_parent() {
+    let mut h = Harness::new();
+    h.import("# Map\n## Blue\n### Lake\n## Green");
+    let ids = |h: &Harness| {
+        layout::arrange(h.session.flow().tree(), true)
+            .iter()
+            .map(|t| (t.id, t.branch))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let original = ids(&h);
+    h.drag("Green", "Blue", -16.);
+    assert_eq!(h.order(), [1, 4, 2, 3]);
+    assert_eq!(ids(&h), original);
+    h.drag("Blue", "Green", 0.);
+    let nested = ids(&h);
+    assert_eq!(nested[&2], nested[&4]);
+    assert_eq!(nested[&3], nested[&4]);
+}

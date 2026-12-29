@@ -8,7 +8,7 @@ pub(super) struct Topic {
     pub parent: Option<usize>,
     pub column: i32,
     pub row: f32,
-    pub branch: usize,
+    pub branch: u32,
     pub children: usize,
     leaves: usize,
     first: Option<usize>,
@@ -19,6 +19,7 @@ pub(super) fn arrange(tree: &Tree, balanced: bool) -> Vec<Topic> {
     let mut items: Vec<Topic> = Vec::with_capacity(tree.nodes().len());
     let mut ancestors: Vec<(u32, Option<usize>)> = Vec::new();
     let mut branches = Vec::new();
+    let mut branch = ROOT;
     for (source, node) in tree.nodes().iter().enumerate() {
         while ancestors
             .last()
@@ -37,6 +38,7 @@ pub(super) fn arrange(tree: &Tree, balanced: bool) -> Vec<Topic> {
         }
         ancestors.push((node.id, (!node.collapsed).then_some(i)));
         if depth == 1 {
+            branch = node.id;
             branches.push(i);
         }
         if let Some(p) = parent {
@@ -51,7 +53,8 @@ pub(super) fn arrange(tree: &Tree, balanced: bool) -> Vec<Topic> {
             parent,
             column: depth as i32,
             row: 0.,
-            branch: branches.len(),
+            // Color follows the first-level topic across sibling reorders.
+            branch,
             children: 0,
             leaves: 0,
             first: None,
@@ -84,8 +87,9 @@ pub(super) fn arrange(tree: &Tree, balanced: bool) -> Vec<Topic> {
         (1. - right as f32) * 0.5,
         (1. - (total - right) as f32) * 0.5,
     ];
-    for item in items.iter_mut().skip(1) {
-        let side = usize::from(item.branch > split);
+    let first_left = branches.get(split).copied().unwrap_or(items.len());
+    for (i, item) in items.iter_mut().enumerate().skip(1) {
+        let side = usize::from(i >= first_left);
         if side == 1 {
             item.column *= -1;
         }

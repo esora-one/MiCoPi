@@ -38,10 +38,10 @@ fn drop_site(items: &[Topic], rects: &[Rect], pointer: Pos2, source: u32) -> Opt
     })
 }
 
-fn color(c: &theme::Colors, branch: usize) -> Color32 {
+fn color(c: &theme::Colors, branch: u32) -> Color32 {
     let tint = match branch % 5 {
-        0 | 1 => c.accent,
-        2 => theme::rgb(0x71c8b5),
+        1 | 2 => c.accent,
+        0 => theme::rgb(0x71c8b5),
         3 => c.blush,
         _ => theme::rgb(0x8dbbf0),
     };
@@ -50,6 +50,24 @@ fn color(c: &theme::Colors, branch: usize) -> Color32 {
     } else {
         tint.lerp_to_gamma(c.text, 0.28)
     }
+}
+
+// Keep the full label and insertion line visible, including near a viewport
+// edge. A crowded map may have no room left for a floating label.
+fn drag_label(area: Rect, pointer: Pos2, target: Rect, size: Vec2, gap: f32) -> Option<Rect> {
+    let centers = area.shrink2(size * 0.5);
+    if !centers.is_positive() {
+        return None;
+    }
+    [
+        pos2(pointer.x, target.top() - gap - size.y * 0.5),
+        pos2(pointer.x, target.bottom() + gap + size.y * 0.5),
+        pos2(target.right() + gap + size.x * 0.5, pointer.y),
+        pos2(target.left() - gap - size.x * 0.5, pointer.y),
+    ]
+    .into_iter()
+    .map(|pos| Rect::from_center_size(centers.clamp(pos), size))
+    .find(|r| !r.intersects(target.expand(gap * 0.9)))
 }
 
 fn connector(p: &Painter, from: Pos2, to: Pos2, stroke: Stroke) {
@@ -404,18 +422,31 @@ impl View {
             }
             if let Some(pos) = pointer {
                 if let Some(source) = tree.node(drag.source) {
-                    let ghost = Rect::from_min_size(
-                        pos + Vec2::splat(a.font_size),
-                        vec2(a.font_size * 13., a.font_size * 3.4),
-                    );
-                    p.rect(
-                        ghost,
-                        a.corner_radius,
-                        c.raised,
-                        Stroke::new(1.5_f32, c.accent),
-                        StrokeKind::Inside,
-                    );
-                    topic_text(ui, &p, ghost, &source.text, a.font_size, c.text, true);
+                    let target = site
+                        .as_ref()
+                        .map_or(Rect::from_center_size(pos, Vec2::ZERO), |s| rects[s.target]);
+                    let font = theme::strong(ui.ctx(), a.font_size);
+                    let mut job =
+                        egui::text::LayoutJob::simple_singleline(source.text.clone(), font, c.text);
+                    job.wrap = egui::text::TextWrapping::truncate_at_width(a.font_size * 13.);
+                    let text = p.layout_job(job);
+                    let size = text.size() + vec2(a.font_size * 1.6, a.font_size);
+                    if let Some(ghost) = drag_label(
+                        area.shrink(2.),
+                        pos,
+                        target,
+                        size,
+                        a.font_size.max(fs * 0.85),
+                    ) {
+                        p.rect(
+                            ghost,
+                            a.corner_radius,
+                            c.raised,
+                            Stroke::new(1.5_f32, c.accent),
+                            StrokeKind::Inside,
+                        );
+                        p.galley(ghost.center() - text.size() * 0.5, text, c.text);
+                    }
                 }
             }
             if !ui.input(|i| i.pointer.primary_down()) {
@@ -489,5 +520,26 @@ fn inline_editor(
         response.request_focus();
     } else if response.lost_focus() && cmd.is_none() {
         *cmd = Some(Command::Commit);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn flow_drag_label_keeps_targets_clear_near_each_edge() {
+        let area = Rect::from_min_size(Pos2::ZERO, vec2(640., 480.));
+        for center in [
+            pos2(100., 25.),
+            pos2(540., 455.),
+            pos2(100., 240.),
+            pos2(540., 240.),
+        ] {
+            let topic = Rect::from_center_size(center, vec2(200., 50.));
+            let label = drag_label(area, center, topic, vec2(120., 30.), 15.).unwrap();
+            assert!(area.contains_rect(label));
+            assert!(!label.intersects(topic.expand(10.)));
+        }
+        assert!(drag_label(area, area.center(), area, vec2(120., 30.), 15.).is_none());
     }
 }
