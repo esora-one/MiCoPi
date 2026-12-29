@@ -1,8 +1,59 @@
 # MiCoPi Roadmap
 
-MiCoPi aims to be a small, responsive painting application whose document operations are inspectable, replayable and accessible to artists, plugins and AI clients through one execution core.
+MiCoPi is growing into a native creative suite. Artists can plan in Flow, write in Note and illustrate in Paint. Responsive drawing and inspectable operations remain core requirements.
 
 This roadmap starts from the **0.21.0 implementation and subsequent work on main**. Checked items record source implementations, with verification evidence in feature guides. Interpret unchecked historical items through the retain/defer/cancel decisions below; they are not release promises. The [Changelog](CHANGELOG.md) records completed work; the [design philosophy](docs/philosophy.md) explains the principles behind these priorities.
+
+## MiCoPi suite
+
+Keep one desktop installation with a common Home and distinct product workspaces.
+An artist should be able to leave a drawing, consult a story outline and return
+to the same stroke history. Product identity, document identity and named panel
+layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
+
+| Product | Primary work | File contract |
+| --- | --- | --- |
+| MiCoPi Paint | Illustration and raster editing | Retain existing `.mcp` projects, header detection, image import and PNG export |
+| MiCoPi Flow | Mind maps, relationship diagrams and a free canvas | Proposed versioned `.micoflow` with stable node IDs and inert links |
+| MiCoPi Note | Local Markdown writing and knowledge management | Plain UTF-8 `.md` readable in other editors |
+| MiCoPi Layout and Motion | Later cover design and timed media | Deferred to the [production plan](docs/workspace-domains.md) |
+
+### Delivery order and acceptance
+
+- [ ] **0. Home.** Start ordinary desktop launches at a keyboard-accessible
+  product chooser. Offer direct startup and a return path from each product.
+  Keep preview, automation and headless workflows usable. Check narrow and
+  wide windows, theme changes and all four display languages. Follow with
+  product-aware Open, recent files and pinned items as file handlers land.
+- [ ] **1. Product boundaries.** Route the current workbench through Paint.
+  Give Flow and Note independent entry views and view state before enabling
+  editing. Preserve Paint's Session, pending drafts, docks, unsaved work,
+  revision and Undo across navigation. Reject unsafe switches during input.
+  Inactive products must not consume canvas input or editor shortcuts.
+  Verify dirty close, detached windows and return to the same painting.
+- [ ] **2. Flow.** Start with a root topic, keyboard child/sibling creation,
+  text editing, reorder/reparent, collapse, automatic layout, pan and zoom.
+  Validate tree invariants, round-trip files, undo grouped changes and export
+  PNG/SVG. Later allow free links, groups, images and drawing references.
+  Flow topics must never execute workflow nodes or alter image composition.
+- [ ] **3. Note.** Start with source editing, headings, outline navigation,
+  preview and safe Markdown open/save. Preserve unknown syntax and detect
+  external edits before replacing a file. Then add local folder search,
+  tabs, backlinks, templates, attachments and recovery.
+- [ ] **4. Interoperability.** Convert Markdown headings to Flow branches and
+  export a readable outline. Reference notes, topics and Paint previews with
+  explicit targets, relative paths and missing-file handling. Opening a link
+  must not change its source or silently replace an unsaved destination.
+- [ ] **5. Shared extensions.** Extend plugin contributions and MCP discovery
+  across products. Exercise equivalent desktop, JSONL and MCP operations
+  against explicitly addressed resources and verify failure isolation.
+
+Every editing slice must bring its own validated schemas, revision and Undo
+boundaries, persistence, outcome replay and tests through the shared application
+layer. A product switch alone is presentation state. Keep UI preferences in
+settings, document contents out of dock snapshots and additional work off the
+typed painting path. Do not promise transactions across resources. The suite
+does not reopen the cancelled parity goal or relax the Paint gates below.
 
 ## Implemented baseline
 

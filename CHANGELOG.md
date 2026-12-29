@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the MiCoPi suite delivery order, file boundaries and acceptance criteria for Home, Paint, Flow and Markdown-based Note in the roadmap.
+
 - Add an offline development catalogue packager for the website. It checks the tested Windows ZIP against its commit and SHA-256 sidecar, preserves the original download bytes and leaves any previous bundle intact on validation failure.
 
 - Verify the localized selection button separately from the mask, pressure and error text in the canvas footer, including its absence when no selection is active.
