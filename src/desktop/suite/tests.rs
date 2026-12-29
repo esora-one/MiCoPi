@@ -161,3 +161,109 @@ fn suite_invalid_markdown_retains_the_previous_preview() {
     assert!(app.suite.open_preview(&path).is_err());
     assert_eq!(app.suite.preview.unwrap().name, "Lanterns.md");
 }
+
+fn press(pos: Pos2, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+fn position(output: &FullOutput, label: &str) -> Pos2 {
+    output
+        .shapes
+        .iter()
+        .find_map(|s| locate(&s.shape, label))
+        .expect(label)
+}
+
+#[test]
+fn suite_preview_outline_pan_zoom_and_return_to_source() {
+    // Exercise the product views directly with stable widget IDs and real egui input.
+    crate::i18n::set_language(crate::i18n::Language::English);
+    let ctx = Context::default();
+    let a = Appearance::default();
+    let c = theme::Colors::new(&a);
+    theme::fonts(&ctx);
+    theme::apply(&ctx, &a);
+    let text = format!(
+        "# Act one\n{}## Act two\n{}",
+        "One\n".repeat(240),
+        "Two\n".repeat(240)
+    );
+    let source = Preview::read("story.md".into(), text.as_bytes()).unwrap();
+    let map = example();
+    let mut note = note::View::default();
+    let mut flow = flow::View::default();
+    let size = vec2(960., 680.);
+    let mut render = |dest: Destination, events: Vec<Event>| {
+        ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                events,
+                focused: true,
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    ui.push_id(dest, |ui| match dest {
+                        Destination::Flow => flow.show(ui, &a, &c, &map),
+                        Destination::Note => note.show(ui, &a, &c, &source),
+                        _ => unreachable!(),
+                    });
+                });
+            },
+        )
+    };
+    let out = render(Destination::Note, vec![]);
+    let jump = position(&out, "Act two");
+    assert!(!out
+        .shapes
+        .iter()
+        .any(|s| locate(&s.shape, "## Act two").is_some()));
+    render(
+        Destination::Note,
+        vec![Event::PointerMoved(jump), press(jump, true)],
+    );
+    render(Destination::Note, vec![press(jump, false)]);
+    let out = render(Destination::Note, vec![]);
+    assert!(position(&out, "## Act two").y < 60.);
+
+    let out = render(Destination::Flow, vec![]);
+    let start = position(&out, "Characters");
+    render(
+        Destination::Flow,
+        vec![Event::PointerMoved(start), press(start, true)],
+    );
+    let end = start + vec2(45., 15.);
+    let out = render(Destination::Flow, vec![Event::PointerMoved(end)]);
+    let anchor = position(&out, "Characters");
+    assert!((anchor - end).length() < 2.);
+    let distance = anchor.distance(position(&out, "Rei"));
+    render(Destination::Flow, vec![press(end, false)]);
+    let out = render(
+        Destination::Flow,
+        vec![
+            Event::PointerMoved(anchor),
+            Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., 25.),
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let zoomed = position(&out, "Characters");
+    assert!((zoomed - anchor).length() < 2.);
+    assert!(zoomed.distance(position(&out, "Rei")) > distance);
+    let fit = position(&out, "Fit to Window");
+    render(
+        Destination::Flow,
+        vec![Event::PointerMoved(fit), press(fit, true)],
+    );
+    let out = render(Destination::Flow, vec![press(fit, false)]);
+    assert!((position(&out, "Characters") - start).length() < 2.);
+    let out = render(Destination::Note, vec![]);
+    assert!(position(&out, "## Act two").y < 60.);
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Exercise Note outline jumps, Flow panning, cursor-anchored zoom, fit and reading position recovery with egui input. Clarify how to switch products on an attached Windows desktop using the CLI.
+
 - Start in [MiCoPi Home](docs/suite.md) and switch between Paint, Flow and Note. Paint keeps the current artwork, dock tree, Undo and drafts. The title-bar close button uses the unsaved-artwork check. Direct startup and registered `suite.switch` and `suite.state` commands support desktop navigation with explicit headless responses.
 - Open a bounded UTF-8 Markdown preview in Note and navigate the same headings as a pannable, zoomable map in Flow. Both views are read-only. The roadmap records subsequent editing and file milestones.
 

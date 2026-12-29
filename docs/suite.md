@@ -58,13 +58,18 @@ operation fall back to Paint. The standard desktop still initializes the Paint
 runtime and attachment endpoint at startup. Existing canvas commands target
 Paint even while another product is visible.
 
-The workbench exposes these actions through the shared registry. For example,
-use the following JSONL requests with an attached desktop.
+The workbench exposes these actions through the shared registry. For an
+attached Windows desktop use `call` with that profile's session endpoint.
+The example uses a relative profile directory. In PowerShell 7.3 or later
+with standard native argument passing, run the following commands.
 
-```jsonl
-{"action":"suite.switch","args":{"destination":"note"}}
-{"action":"suite.state","args":{}}
+```powershell
+.\micopi-cli.exe call suite.switch '{"destination":"note"}' --attach .\profile\session.json
+.\micopi-cli.exe call suite.state '{}' --attach .\profile\session.json
 ```
+
+The `run` command processes JSONL in its own headless session. GUI attachment
+supports `call`, `actions` and `mcp`.
 
 `suite.switch` accepts exactly one destination from the four lowercase IDs above.
 A desktop reply with `queued: true` acknowledges admission only. Poll
