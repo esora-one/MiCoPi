@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Create and edit [Flow mind maps](docs/flow.md) through registered actions, JSONL and MCP. Move, reorder, fold and delete branches with independent Undo/Redo, import Markdown headings and save versioned `.micoflow` files. Guard desktop exit and check for external edits before replacing a map.
+
 - Simulate an 80 ms click in the localized Home card test so the pointer release activates Note within egui's click interval. Report the language and size on failure.
 
 - Exercise Note outline jumps, Flow panning, cursor-anchored zoom, fit and reading position recovery with egui input. Clarify how to switch products on an attached Windows desktop using the CLI.

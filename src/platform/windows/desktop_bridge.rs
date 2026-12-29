@@ -327,6 +327,19 @@ impl Native {
             )
         }
     }
+    pub fn confirm_discard_flow(&self) -> bool {
+        unsafe {
+            MessageBoxW(
+                self.hwnd,
+                wide(&crate::i18n::text(
+                    "Discard unsaved changes to this mind map?",
+                ))
+                .as_ptr(),
+                wide("MiCoPi Flow").as_ptr(),
+                0x4 | 0x30 | 0x100,
+            ) == 6
+        }
+    }
     pub fn confirm_discard(&self) -> bool {
         unsafe {
             MessageBoxW(

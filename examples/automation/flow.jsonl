@@ -1,0 +1,15 @@
+{"action":"flow.new","args":{"text":"The lantern keeper"}}
+{"action":"flow.node.add","args":{"target":1,"text":"Characters"}}
+{"action":"flow.node.add","args":{"target":2,"text":"Rei"}}
+{"action":"flow.node.add","args":{"target":3,"placement":"after","text":"The courier"}}
+{"action":"flow.node.add","args":{"target":1,"text":"Locations"}}
+{"action":"flow.node.add","args":{"target":2,"text":"Ferry landing"}}
+{"action":"flow.node.move","args":{"id":6,"target":5,"expected_flow_revision":6}}
+{"action":"flow.node.rename","args":{"id":6,"text":"Ferry landing at dusk"}}
+{"action":"flow.node.add","args":{"target":5,"text":"Glass workshop"}}
+{"action":"flow.node.collapse","args":{"id":2,"collapsed":true}}
+{"action":"flow.undo","args":{}}
+{"action":"flow.redo","args":{}}
+{"action":"flow.save","args":{"path":"target/example-output/lanterns.micoflow"}}
+{"action":"flow.open","args":{"path":"target/example-output/lanterns.micoflow"}}
+{"action":"flow.state","args":{}}

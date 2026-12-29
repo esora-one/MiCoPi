@@ -62,6 +62,7 @@ fn operation_policy(operation: Operation) -> CommandContactPolicy {
     if operation.read_only() {
         CommandContactPolicy::Observe
     } else if operation.is_contact_guarded_command()
+        || operation.is_flow()
         || operation.is_mask()
         || matches!(
             operation,

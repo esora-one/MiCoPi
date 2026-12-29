@@ -70,6 +70,8 @@ jobs:
         run: cargo test --no-default-features --locked
       - name: Verify JSONL and MCP produce identical pixels
         run: python scripts/smoke-runtime.py --skip-gui --cli target/release/micopi-cli.exe
+      - name: Verify Flow edits and files over JSONL and MCP
+        run: python scripts/smoke-flow.py --cli target/release/micopi-cli.exe
       - name: Verify non-raster adjustment stacks, masks and outcome replay
         run: python scripts/smoke-adjustments.py --cli target/release/micopi-cli.exe
       - name: Verify shared source bindings, adjustment previews and outcomes

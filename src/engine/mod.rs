@@ -5,6 +5,7 @@ pub mod curves;
 pub(crate) mod display;
 pub mod document;
 pub mod document_info;
+pub mod flow;
 pub mod graph;
 pub mod groups;
 pub mod homography;

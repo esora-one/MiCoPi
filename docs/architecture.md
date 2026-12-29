@@ -18,6 +18,12 @@ flowchart TD
 
 ## Boundaries
 
+[Flow](flow.md) adds an ordered topic tree to the same Session. Its validated
+candidate edits, revisions, dirty state, saved path and verified history stay
+independent of Paint. Direct Flow edits bypass the Paint journal. Paint
+transactions reject Flow mutations. The workbench registry exposes the tree
+through `flow.state` and the `workbench.flow` resource.
+
 [MiCoPi Home](suite.md) routes one desktop between Paint and two read-only views
 of a bounded Markdown snapshot. The desktop continues to service the Paint
 Session, IPC, replay writer and locale watcher. Only the Paint frame renders

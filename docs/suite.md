@@ -18,6 +18,9 @@ tree on return. A named layout is still a Paint panel arrangement. Product
 switching does not save a named layout, create a replacement canvas, commit a
 draft or add a Paint Undo step. Finish an active contact before switching.
 
+The [Flow action API](flow.md) edits and saves a separate mind map via
+JSONL and MCP. A dirty map also triggers a discard check on desktop exit.
+
 ## Flow and Note
 
 The first visit shows an example story. Choose **Open Markdown…** in either
@@ -32,7 +35,7 @@ the file again to see external changes. Closing the application drops the previe
   truncated topic to see its full title. Very large outlines require panning.
 - Each view retains its navigation while switching. Neither writes files or
   interprets links, HTML, images, scripts or plugin workflows. Editing, rendered
-  Markdown, standalone Flow projects and saved recent files remain on the
+  Markdown and saved recent files remain on the
   [roadmap](../ROADMAP.md).
 
 The outline recognizes one to six leading hash marks followed by a space or tab,

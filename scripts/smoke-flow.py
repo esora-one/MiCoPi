@@ -1,0 +1,97 @@
+"""Exercise the same map through JSONL and MCP without a window or a Paint DLL."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify(cli, folder):
+    def run(*args, requests=None):
+        data = ''.join(json.dumps(item) + '\n' for item in (requests or []))
+        reply = subprocess.run(
+            [cli, *args, '--plugins', folder / 'plugins', '--config-dir', folder / 'profile'],
+            capture_output=True, input=data, encoding='utf-8', timeout=60, cwd=ROOT,
+        )
+        assert reply.returncode == 0, (reply.stderr[-800:], reply.stdout[-800:])
+        return list(map(json.loads, reply.stdout.splitlines()))
+
+    def request(name, **args):
+        return dict(action=name, args=args)
+
+    def message(number, method, **params):
+        return dict(jsonrpc='2.0', id=number, method=method, params=params)
+
+    def scenario(file):
+        return [
+            request('canvas.state'),
+            request('flow.new', text='Lantern festival'),
+            request('flow.node.add', target=1, text='Scenery'),
+            request('flow.node.add', target=2, text='川'),
+            request('flow.node.add', target=1, text='Storyboard'),
+            request('flow.node.move', id=2, target=4, expected_flow_revision=4),
+            request('flow.node.rename', id=3, text='橋と川'),
+            request('flow.node.collapse', id=4, collapsed=True),
+            request('flow.state'),
+            request('flow.node.delete', id=2),
+            request('flow.undo'),
+            request('flow.redo'),
+            request('flow.undo'),
+            request('flow.save', path=str(file)),
+            request('flow.new'),
+            request('flow.open', path=str(file)),
+            request('flow.state'),
+            request('canvas.state'),
+        ]
+
+    file = folder / 'festival.micoflow'
+    steps = scenario(file)
+    script = folder / 'map.jsonl'
+    script.write_text(''.join(json.dumps(item) + '\n' for item in steps), encoding='utf-8')
+    results = run('run', script)
+    assert len(steps) == len(results) and all(row['ok'] for row in results)
+    expected = [row['data']['result'] for row in results]
+    assert expected[0] == expected[-1]
+    assert expected[8]['nodes'] == expected[-2]['nodes']
+    assert expected[9]['node_count'] == expected[11]['node_count'] == 2
+    assert expected[10]['node_count'] == expected[12]['node_count'] == 4
+    assert not expected[-2]['dirty'] and not expected[-2]['can_undo']
+    nodes = json.loads(file.read_text(encoding='utf-8'))['nodes']
+    assert nodes == expected[-2]['nodes']
+    assert [(n['id'], n['parent']) for n in nodes] == [(1, None), (4, 1), (2, 4), (3, 2)]
+    assert nodes[1]['collapsed'] and nodes[-1]['text'] == '橋と川'
+    original = file.read_bytes()
+    # Use the same path again so every response field, including path, can be compared.
+    file.rename(folder / 'jsonl.micoflow')
+    requests = [
+        message(1, 'initialize', protocolVersion='2025-11-25', capabilities={},
+                clientInfo=dict(name='flow-smoke', version='1')),
+        dict(jsonrpc='2.0', method='notifications/initialized'),
+        message(2, 'tools/list'),
+    ]
+    requests += [message(i, 'tools/call', name=step['action'], arguments=step['args'])
+                 for i, step in enumerate(steps, 3)]
+    replies = {row['id']: row['result'] for row in run('mcp', requests=requests)}
+    tools = {t['name']: t for t in replies[2]['tools']}
+    assert 'flow.import' in tools and all(step['action'] in tools for step in steps)
+    assert tools['flow.node.move']['inputSchema']['properties']['placement']['enum'] == [
+        'child', 'before', 'after']
+    actual = []
+    for i, step in enumerate(steps, 3):
+        reply = replies[i]
+        assert not reply.get('isError'), (step, reply)
+        actual.append((reply.get('structuredContent') or json.loads(reply['content'][0]['text']))['result'])
+    assert actual[0] == actual[-1]
+    assert actual[1:-1] == expected[1:-1] and file.read_bytes() == original
+    print('Flow JSONL and MCP agree on edits, history, file bytes and clean reopen. Paint unchanged.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cli', type=Path, default=ROOT / 'target/release/micopi-cli.exe')
+    output = ROOT / 'target/test-output'
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output, prefix='flow-smoke-') as name:
+        verify(parser.parse_args().cli.resolve(), Path(name))

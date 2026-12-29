@@ -130,10 +130,19 @@ pub(crate) fn guard_png_destination(path: &Path) -> Result<(), ActionError> {
 }
 /// Write completely to a unique sibling before atomically replacing a destination.
 pub(crate) fn write_png(path: &Path, bytes: &[u8]) -> Result<(), ActionError> {
+    write_sibling(path, bytes, || guard_png_destination(path))
+}
+
+/// Recheck destination policy immediately before publishing a synced sibling.
+pub(super) fn write_sibling(
+    path: &Path,
+    bytes: &[u8],
+    guard: impl Fn() -> Result<(), ActionError>,
+) -> Result<(), ActionError> {
     use std::io::Write;
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    guard_png_destination(path)?;
+    guard()?;
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -141,7 +150,7 @@ pub(crate) fn write_png(path: &Path, bytes: &[u8]) -> Result<(), ActionError> {
     if path.file_name().is_none() {
         return Err(ActionError::new(
             "invalid_arguments",
-            "PNG output needs a file name",
+            "Output needs a file name",
         ));
     }
     let mut candidate = None;
@@ -169,7 +178,7 @@ pub(crate) fn write_png(path: &Path, bytes: &[u8]) -> Result<(), ActionError> {
         }
     }
     let (temporary, mut file) = candidate
-        .ok_or_else(|| ActionError::new("io", "Could not reserve a unique PNG temporary file"))?;
+        .ok_or_else(|| ActionError::new("io", "Could not reserve a unique temporary file"))?;
     struct Cleanup(Option<std::path::PathBuf>);
     impl Drop for Cleanup {
         fn drop(&mut self) {
@@ -183,7 +192,7 @@ pub(crate) fn write_png(path: &Path, bytes: &[u8]) -> Result<(), ActionError> {
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
-        guard_png_destination(path)?;
+        guard()?;
         replace_file(&temporary, path)?;
         cleanup.0 = None;
         Ok(())

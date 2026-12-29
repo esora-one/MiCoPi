@@ -527,6 +527,235 @@
       }
     },
     {
+      "id": "flow.state",
+      "title": "Inspect Mind Map",
+      "operation": "flow_state",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"},
+          "nodes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"}}, "required": ["id", "parent", "text", "collapsed"]}}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo", "nodes"]
+      }
+    },
+    {
+      "id": "flow.new",
+      "title": "New Mind Map",
+      "operation": "flow_new",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.open",
+      "title": "Open Mind Map",
+      "operation": "flow_open",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.save",
+      "title": "Save Mind Map",
+      "operation": "flow_save",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.import",
+      "title": "Import Markdown Headings",
+      "operation": "flow_import",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.add",
+      "title": "Add Topic",
+      "operation": "flow_add",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.rename",
+      "title": "Edit Topic",
+      "operation": "flow_rename",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.move",
+      "title": "Move Branch",
+      "operation": "flow_move",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.delete",
+      "title": "Delete Branch",
+      "operation": "flow_delete",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.node.collapse",
+      "title": "Fold or Expand Branch",
+      "operation": "flow_collapse",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.undo",
+      "title": "Undo Map Edit",
+      "operation": "flow_undo",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
+      "id": "flow.redo",
+      "title": "Redo Map Edit",
+      "operation": "flow_redo",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo"]
+      }
+    },
+    {
       "id": "suite.state",
       "title": "Inspect MiCoPi Products",
       "operation": "suite_state",
@@ -827,6 +1056,26 @@
   ],
   "panels": [],
   "states": [
+    {
+      "id": "workbench.flow",
+      "title": "Current Mind Map",
+      "action": "flow.state",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "flow_revision": {"type": "integer"},
+          "generation": {"type": "integer"},
+          "node_id": {"type": "integer"},
+          "node_count": {"type": "integer"},
+          "dirty": {"type": "boolean"},
+          "path": {},
+          "can_undo": {"type": "boolean"},
+          "can_redo": {"type": "boolean"},
+          "nodes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "parent": {}, "text": {"type": "string"}, "collapsed": {"type": "boolean"}}, "required": ["id", "parent", "text", "collapsed"]}}
+        },
+        "required": ["flow_revision", "generation", "node_id", "node_count", "dirty", "path", "can_undo", "can_redo", "nodes"]
+      }
+    },
     {
       "id": "workbench.windows",
       "title": "Plugin Windows",

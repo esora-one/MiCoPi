@@ -71,6 +71,10 @@ pub(crate) fn execute(
 ) -> crate::application::ActionResult {
     use crate::application::Operation::*;
     match op {
+        FlowState | FlowNew | FlowOpen | FlowSave | FlowImport | FlowAdd | FlowRename
+        | FlowMove | FlowDelete | FlowCollapse | FlowUndo | FlowRedo => {
+            crate::application::flow::execute(session, op, args)
+        }
         Liquify => liquify::execute(session, args),
         LiquifyPlan => liquify::describe(session, args),
         LiquifyPreview => liquify::preview(session, args),

@@ -1,0 +1,346 @@
+use super::*;
+use crate::{application::Action, plugins::Registry};
+
+fn session() -> Session {
+    let registry = Registry::bundled();
+    assert!(
+        registry.states.contains_key("workbench.flow"),
+        "{:?}",
+        registry.diagnostics
+    );
+    Session::new(registry).unwrap()
+}
+fn call(s: &mut Session, id: &str, args: Value) -> Value {
+    let paint = s.revision;
+    let reply = s.apply(Action::new(id, args)).unwrap();
+    assert_eq!(reply["revision"], paint);
+    assert_eq!(s.revision, paint);
+    reply["result"].clone()
+}
+fn state(s: &mut Session) -> Value {
+    call(s, "flow.state", json!({}))
+}
+fn reject(s: &mut Session, id: &str, args: Value) -> String {
+    let before = state(s);
+    let error = s.apply(Action::new(id, args)).unwrap_err();
+    assert_eq!(before, state(s));
+    error.code
+}
+fn add(s: &mut Session, target: u32, text: &str) -> u32 {
+    call(s, "flow.node.add", json!({"target":target,"text":text}))["node_id"]
+        .as_u64()
+        .unwrap() as u32
+}
+fn path(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target/test-output/flow")
+        .join(format!(
+            "{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name)
+}
+
+#[test]
+fn flow_branch_edits_are_ordered_and_undo_as_one_without_paint_effects() {
+    let mut s = session();
+    let paint = s.state();
+    let journal = s.journal.as_ref().map(|j| j.entries.len());
+    let a = add(&mut s, ROOT, "Sketch");
+    let child = add(&mut s, a, "街並み🌙");
+    let b = add(&mut s, ROOT, "Ink");
+    let c = add(&mut s, b, "Pens");
+    call(
+        &mut s,
+        "flow.node.collapse",
+        json!({"id":b,"collapsed":true}),
+    );
+    let before = state(&mut s);
+    let moved = call(&mut s, "flow.node.move", json!({"id":a,"target":b}));
+    assert_eq!(moved["flow_revision"], 6);
+    let after = state(&mut s);
+    let nodes = after["nodes"].as_array().unwrap();
+    assert_eq!(
+        nodes
+            .iter()
+            .map(|n| n["id"].as_u64().unwrap() as u32)
+            .collect::<Vec<_>>(),
+        [ROOT, b, c, a, child]
+    );
+    assert_eq!(nodes[1]["collapsed"], false);
+    assert_eq!(nodes[3]["parent"], b);
+    assert_eq!(nodes[4]["parent"], a);
+    call(&mut s, "flow.undo", json!({}));
+    assert_eq!(state(&mut s)["nodes"], before["nodes"]);
+    call(&mut s, "flow.redo", json!({}));
+    assert_eq!(state(&mut s)["nodes"], after["nodes"]);
+    call(
+        &mut s,
+        "flow.node.move",
+        json!({"id":a,"target":c,"placement":"before"}),
+    );
+    assert_eq!(s.flow().tree().nodes()[3].id, child);
+    call(
+        &mut s,
+        "flow.node.move",
+        json!({"id":a,"target":b,"placement":"after"}),
+    );
+    assert_eq!(s.flow().tree().node(a).unwrap().parent, Some(ROOT));
+    let removed = call(&mut s, "flow.node.delete", json!({"id":a}));
+    assert_eq!(removed["node_count"], 3);
+    assert!(s.flow().tree().node(child).is_none());
+    call(&mut s, "flow.undo", json!({}));
+    assert_eq!(s.flow().tree().node(child).unwrap().text, "街並み🌙");
+    assert_eq!(s.state(), paint);
+    assert_eq!(s.journal.as_ref().map(|j| j.entries.len()), journal);
+}
+
+#[test]
+fn flow_rejects_cycles_root_moves_invalid_edits_and_stale_clients() {
+    let mut s = session();
+    let a = add(&mut s, ROOT, "α");
+    let b = add(&mut s, a, "β");
+    for (id, args) in [
+        (
+            "flow.node.add",
+            json!({"target":1,"placement":"after","text":"x"}),
+        ),
+        ("flow.node.add", json!({"target":b,"text":"x","extra":0})),
+        (
+            "flow.node.move",
+            json!({"id":a,"target":b,"placement":"before"}),
+        ),
+        ("flow.node.move", json!({"id":ROOT,"target":a})),
+        ("flow.node.move", json!({"id":a,"target":a})),
+        (
+            "flow.node.move",
+            json!({"id":b,"target":a,"placement":"left"}),
+        ),
+        ("flow.node.delete", json!({"id":ROOT})),
+        ("flow.node.collapse", json!({"id":b,"collapsed":true})),
+        ("flow.node.rename", json!({"id":a,"text":"  "})),
+        ("flow.node.rename", json!({"id":a,"text":"a\nb"})),
+        (
+            "flow.node.rename",
+            json!({"id":b,"text":"あ".repeat(MAX_CHARS+1)}),
+        ),
+        ("flow.node.rename", json!({"id":99,"text":"x"})),
+        ("flow.node.rename", json!({"id":2.0,"text":"x"})),
+        ("flow.undo", json!({"expected_flow_revision":0.0})),
+        ("flow.save", json!({})),
+        ("flow.open", json!({"path":"x.md","discard":true})),
+    ] {
+        reject(&mut s, id, args);
+    }
+    assert_eq!(
+        reject(
+            &mut s,
+            "flow.node.rename",
+            json!({"id":a,"text":"x","expected_flow_revision":1})
+        ),
+        "flow_conflict"
+    );
+    assert_eq!(reject(&mut s, "flow.new", json!({})), "flow_unsaved");
+    assert_eq!(
+        reject(&mut s, "flow.import", json!({"markdown":"# x"})),
+        "flow_unsaved"
+    );
+    call(
+        &mut s,
+        "flow.node.rename",
+        json!({"id":b,"text":"β","expected_flow_revision":2}),
+    );
+    assert_eq!(s.flow().revision(), 2);
+    call(&mut s, "flow.undo", json!({}));
+    assert!(add(&mut s, a, "γ") > b);
+    reject(&mut s, "flow.redo", json!({}));
+}
+
+#[test]
+fn flow_history_is_bounded_and_verifies_outcomes_before_restore() {
+    let mut s = session();
+    for i in 0..70 {
+        call(
+            &mut s,
+            "flow.node.rename",
+            json!({"id":1,"text":format!("Idea {i}")}),
+        );
+    }
+    assert_eq!(s.flow.undo.0.len(), 64);
+    s.flow.undo.0.back_mut().unwrap().bytes[0] ^= 1;
+    reject(&mut s, "flow.undo", json!({}));
+    assert_eq!(s.flow.undo.0.len(), 64);
+    assert!(!s.flow().can_redo());
+}
+
+#[test]
+fn flow_micoflow_round_trip_tracks_saved_content_and_independent_ids() {
+    let mut s = session();
+    let file = path("旅程.micoflow");
+    let a = add(&mut s, ROOT, "駅🚉");
+    add(&mut s, a, "Tickets");
+    call(
+        &mut s,
+        "flow.node.collapse",
+        json!({"id":a,"collapsed":true}),
+    );
+    let saved = call(&mut s, "flow.save", json!({"path":file}));
+    assert_eq!(saved["dirty"], false);
+    let bytes = std::fs::read(&file).unwrap();
+    let data: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(data["version"], 1);
+    assert_eq!(data["nodes"], state(&mut s)["nodes"]);
+    assert_eq!(data["next_id"], 4);
+    call(&mut s, "flow.node.rename", json!({"id":a,"text":"帰り"}));
+    assert!(s.flow().dirty());
+    call(&mut s, "flow.undo", json!({}));
+    assert!(!s.flow().dirty());
+    call(&mut s, "flow.redo", json!({}));
+    assert_eq!(
+        reject(&mut s, "flow.open", json!({"path":file})),
+        "flow_unsaved"
+    );
+    call(&mut s, "flow.open", json!({"path":file,"discard":true}));
+    assert_eq!(state(&mut s)["nodes"], data["nodes"]);
+    assert!(!s.flow().can_undo() && !s.flow().can_redo());
+    assert_eq!(add(&mut s, a, "New"), 4);
+    call(&mut s, "flow.save", json!({}));
+    assert_ne!(std::fs::read(&file).unwrap(), bytes);
+    assert!(!s.flow().dirty());
+    call(&mut s, "flow.new", json!({}));
+    assert!(!s.flow().dirty());
+    assert_eq!(s.flow().path(), None);
+    assert_eq!(s.flow().generation(), 2);
+    assert_eq!(s.flow().tree().nodes().len(), 1);
+}
+
+#[test]
+fn flow_open_and_save_failures_keep_document_history_and_disk_intact() {
+    let mut s = session();
+    let file = path("draft.micoflow");
+    add(&mut s, ROOT, "Keep");
+    call(&mut s, "flow.save", json!({"path":file}));
+    let original = std::fs::read(&file).unwrap();
+    let mut data: Value = serde_json::from_slice(&original).unwrap();
+    add(&mut s, ROOT, "Unsaved");
+    let other = file.with_file_name("other.micoflow");
+    for (pointer, value) in [
+        ("/format", json!("unknown")),
+        ("/version", json!(2)),
+        ("/next_id", json!(2)),
+        ("/nodes/1/id", json!(1)),
+        ("/nodes/1/parent", json!(2)),
+        ("/nodes/1/parent", Value::Null),
+        ("/nodes/0/text", json!("")),
+    ] {
+        let mut bad = data.clone();
+        *bad.pointer_mut(pointer).unwrap() = value;
+        std::fs::write(&other, serde_json::to_vec(&bad).unwrap()).unwrap();
+        reject(&mut s, "flow.open", json!({"path":other,"discard":true}));
+    }
+    data["run"] = json!("unrecognized");
+    for bytes in [
+        serde_json::to_vec(&data).unwrap(),
+        vec![0xff; 100],
+        vec![b' '; 1024 * 1024 + 1],
+    ] {
+        std::fs::write(&other, &bytes).unwrap();
+        reject(&mut s, "flow.open", json!({"path":other,"discard":true}));
+        reject(&mut s, "flow.save", json!({"path":other}));
+        assert_eq!(std::fs::read(&other).unwrap(), bytes);
+    }
+    std::fs::write(&other, b"MICOPI04").unwrap();
+    reject(&mut s, "flow.save", json!({"path":other,"overwrite":true}));
+    assert_eq!(std::fs::read(&other).unwrap(), b"MICOPI04");
+    reject(
+        &mut s,
+        "flow.save",
+        json!({"path":file.join("missing.micoflow")}),
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    std::fs::write(&file, b"External version").unwrap();
+    assert_eq!(reject(&mut s, "flow.save", json!({})), "flow_file_changed");
+    assert_eq!(std::fs::read(&file).unwrap(), b"External version");
+    let copy = file.with_file_name("copy.micoflow");
+    call(&mut s, "flow.save", json!({"path":copy}));
+    assert_eq!(s.flow().path(), Some(copy.as_path()));
+    assert_eq!(
+        std::fs::read_dir(file.parent().unwrap()).unwrap().count(),
+        3
+    );
+}
+
+#[test]
+fn flow_import_is_inert_and_mutations_reject_paint_transactions() {
+    let mut s = session();
+    let paint = s.state();
+    call(
+        &mut s,
+        "flow.import",
+        json!({"markdown":"# Main\n## 日本語\n```\n# Ignored\n```\n#### [ink](local)"}),
+    );
+    assert!(s.flow().dirty());
+    assert_eq!(s.flow().tree().nodes().len(), 3);
+    assert_eq!(s.flow().tree().nodes()[2].parent, Some(2));
+    assert_eq!(s.flow().tree().nodes()[2].text, "[ink](local)");
+    reject(
+        &mut s,
+        "flow.import",
+        json!({"markdown":"ordinary text","discard":true}),
+    );
+    call(
+        &mut s,
+        "flow.import",
+        json!({"markdown":"# A\n# B","discard":true}),
+    );
+    assert_eq!(s.flow().tree().nodes()[2].parent, Some(ROOT));
+    let before = state(&mut s);
+    let result=s.apply(Action::new("pipeline.run",json!({"atomic":true,"steps":[{"id":"add","action":"flow.node.add","args":{"target":1,"text":"No"}}]})));
+    assert!(result.is_err() || result.unwrap()["result"]["ok"] == false);
+    assert_eq!(state(&mut s), before);
+    assert_eq!(s.state(), paint);
+    assert!(s.validate_atomic_action("flow.state", 0).is_ok());
+    for name in s
+        .registry
+        .actions
+        .keys()
+        .filter(|n| n.starts_with("flow.") && *n != "flow.state")
+    {
+        assert_eq!(
+            s.validate_atomic_action(name, 0).unwrap_err().code,
+            "non_atomic_action"
+        );
+    }
+}
+
+#[test]
+fn flow_limits_reject_deep_moves_and_out_of_order_files_without_partial_edits() {
+    let mut s = session();
+    let mut target = ROOT;
+    for _ in 0..crate::engine::flow::MAX_DEPTH {
+        target = add(&mut s, target, "Level");
+    }
+    let top = add(&mut s, ROOT, "Other");
+    reject(
+        &mut s,
+        "flow.node.add",
+        json!({"target":target,"text":"Too deep"}),
+    );
+    reject(&mut s, "flow.node.move", json!({"id":top,"target":target}));
+    let mut data = state(&mut s)["nodes"].take();
+    data.as_array_mut().unwrap().swap(2, 3);
+    let broken: Tree = serde_json::from_value(data).unwrap();
+    assert!(broken.validate(100).is_err());
+    let mut wide = Tree::new("Root");
+    for id in 2..=1024 {
+        wide.add(id, ROOT, Placement::Child, "A".into()).unwrap();
+    }
+    assert!(wide.validate(1025).is_ok());
+    wide.add(1025, ROOT, Placement::Child, "B".into()).unwrap();
+    assert!(wide.validate(1026).is_err());
+}

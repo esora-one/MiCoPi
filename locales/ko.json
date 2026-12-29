@@ -1916,5 +1916,19 @@
   "Preview supports files up to 1 MiB.": "1 MiB 이하의 파일만 미리 볼 수 있습니다.",
   "Choose a UTF-8 Markdown file.": "UTF-8 Markdown 파일을 선택하세요.",
   "Too many lines or a line is too long to preview.": "줄 수가 너무 많거나 한 줄이 너무 길어 미리 볼 수 없습니다.",
-  "Preview supports up to 512 headings.": "제목을 최대 512개까지 미리 볼 수 있습니다."
+  "Preview supports up to 512 headings.": "제목을 최대 512개까지 미리 볼 수 있습니다.",
+  "Discard unsaved changes to this mind map?": "이 마인드맵의 저장하지 않은 변경 사항을 버릴까요?",
+  "Inspect Mind Map": "마인드맵 확인",
+  "New Mind Map": "새 마인드맵",
+  "Open Mind Map": "마인드맵 열기",
+  "Save Mind Map": "마인드맵 저장",
+  "Import Markdown Headings": "Markdown 제목 가져오기",
+  "Add Topic": "주제 추가",
+  "Edit Topic": "주제 편집",
+  "Move Branch": "분기 이동",
+  "Delete Branch": "분기 삭제",
+  "Fold or Expand Branch": "분기 접기 또는 펼치기",
+  "Undo Map Edit": "마인드맵 편집 실행 취소",
+  "Redo Map Edit": "마인드맵 편집 다시 실행",
+  "Current Mind Map": "현재 마인드맵"
 }

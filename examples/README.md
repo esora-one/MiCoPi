@@ -1,5 +1,7 @@
 # Examples
 
+[Flow](automation/flow.jsonl) builds a story map, moves a branch, exercises Undo and Redo and reopens `target/example-output/lanterns.micoflow`. Create the output directory first and use a fresh filename.
+
 [Shared adjustments](automation/shared-adjustments.jsonl) binds one controller to
 two explicit sources, previews a parameter change, applies its fenced intent and
 checks Undo/Redo plus verified replay. Build/stage matching plugins first; new

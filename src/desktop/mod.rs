@@ -1287,7 +1287,7 @@ impl Studio {
                     }
                 }
                 Some("close") => {
-                    if effect["value"] == true {
+                    if effect["value"] == true && !self.flow_unsaved() {
                         self.allow_close = true;
                         self.save_layout();
                         ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -1706,7 +1706,7 @@ impl eframe::App for Studio {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.poll_captures(ctx);
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
-            if self.editor.session.doc.dirty {
+            if self.editor.session.doc.dirty || self.flow_unsaved() {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 self.editor.actions.push(Action::UiCommand(19999));
             } else {

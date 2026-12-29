@@ -14,6 +14,7 @@ pub use brush_variation::BrushVariation;
 mod pressure_curve;
 pub use pressure_curve::PressureCurve;
 mod drawing_performance;
+pub mod flow;
 pub use brush_symmetry::SymmetryMode;
 pub use brush_tip::TipShape;
 pub(crate) use brush_tip::{default_tip_roundness, full_tip_roundness, zero_tip_angle};

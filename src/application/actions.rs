@@ -242,6 +242,18 @@ pub enum Operation {
     WindowCommand,
     WindowState,
     WindowLayout,
+    FlowState,
+    FlowNew,
+    FlowOpen,
+    FlowSave,
+    FlowImport,
+    FlowAdd,
+    FlowRename,
+    FlowMove,
+    FlowDelete,
+    FlowCollapse,
+    FlowUndo,
+    FlowRedo,
     SuiteState,
     SuiteSwitch,
     WorkspaceSave,
@@ -414,7 +426,28 @@ impl Operation {
                 | Self::ReplayRecover
         )
     }
+    pub(crate) fn is_flow(self) -> bool {
+        matches!(
+            self,
+            Self::FlowState
+                | Self::FlowNew
+                | Self::FlowOpen
+                | Self::FlowSave
+                | Self::FlowImport
+                | Self::FlowAdd
+                | Self::FlowRename
+                | Self::FlowMove
+                | Self::FlowDelete
+                | Self::FlowCollapse
+                | Self::FlowUndo
+                | Self::FlowRedo
+        )
+    }
+
     pub fn schema(self) -> Value {
+        if self.is_flow() {
+            return super::flow::schema(self);
+        }
         if matches!(self, Self::LayerFind | Self::LayerRenameFocus) {
             let description = if self == Self::LayerFind {
                 "Focus the desktop Layers search field without selecting anything. Use layer.query or group.query for headless searches."
@@ -874,6 +907,7 @@ impl Operation {
                 | Self::ExportPreview
                 | Self::SettingsRead
                 | Self::WindowState
+                | Self::FlowState
                 | Self::SuiteState
                 | Self::WorkspaceList
         )

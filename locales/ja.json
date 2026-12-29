@@ -1916,5 +1916,19 @@
   "Preview supports files up to 1 MiB.": "プレビューの上限は 1 MiB です。",
   "Choose a UTF-8 Markdown file.": "UTF-8 の Markdown ファイルを選択してください。",
   "Too many lines or a line is too long to preview.": "行数または行の長さがプレビューの上限を超えています。",
-  "Preview supports up to 512 headings.": "プレビューは見出し 512 個まで対応します。"
+  "Preview supports up to 512 headings.": "プレビューは見出し 512 個まで対応します。",
+  "Discard unsaved changes to this mind map?": "このマインドマップの未保存の変更を破棄しますか？",
+  "Inspect Mind Map": "マインドマップを確認",
+  "New Mind Map": "新規マインドマップ",
+  "Open Mind Map": "マインドマップを開く",
+  "Save Mind Map": "マインドマップを保存",
+  "Import Markdown Headings": "Markdown の見出しを読み込む",
+  "Add Topic": "トピックを追加",
+  "Edit Topic": "トピックを編集",
+  "Move Branch": "枝を移動",
+  "Delete Branch": "枝を削除",
+  "Fold or Expand Branch": "枝を折りたたむ・展開する",
+  "Undo Map Edit": "マップの編集を元に戻す",
+  "Redo Map Edit": "マップの編集をやり直す",
+  "Current Mind Map": "現在のマインドマップ"
 }

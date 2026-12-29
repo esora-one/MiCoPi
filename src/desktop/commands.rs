@@ -953,7 +953,7 @@ impl Studio {
                                 / 2.
                         }
                         19999 => {
-                            if self.editor.confirm_discard() {
+                            if self.editor.confirm_discard() && self.confirm_discard_flow() {
                                 self.allow_close = true;
                                 self.save_layout();
                                 ctx.send_viewport_cmd(ViewportCommand::Close);

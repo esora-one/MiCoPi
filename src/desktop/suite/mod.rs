@@ -80,6 +80,19 @@ fn label(dest: Destination) -> &'static str {
 }
 
 impl Studio {
+    pub(super) fn flow_unsaved(&self) -> bool {
+        self.editor.session.flow().dirty()
+    }
+
+    pub(super) fn confirm_discard_flow(&self) -> bool {
+        !self.flow_unsaved()
+            || self
+                .editor
+                .native
+                .as_ref()
+                .is_some_and(Native::confirm_discard_flow)
+    }
+
     pub(super) fn navigate(&mut self, ctx: &Context, destination: Destination) {
         if self.suite.active != destination {
             self.editor

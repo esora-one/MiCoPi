@@ -8,6 +8,13 @@ frame, dock and canvas input dispatch. The workbench manifest and
 `src/plugins/windows.rs` register and admit product requests. Session holds
 the transient report separately from document metadata.
 
+[Flow](flow.md) tree validation and branch operations live in
+`src/engine/flow.rs`. `src/application/flow.rs` owns the independent map
+revision, bounded outcomes and registered Session handlers.
+`src/application/flow/storage.rs` checks and publishes versioned files via the
+shared sibling writer in `src/application/codec.rs`. The workbench manifest
+exposes the commands and `workbench.flow` state.
+
 Drawing latency counters live in `src/application/drawing_performance.rs`, outside
 document state, history and replay metadata. `src/plugins/windows.rs` exposes
 their query-time JSON through existing diagnostics. Recording tile byte views,

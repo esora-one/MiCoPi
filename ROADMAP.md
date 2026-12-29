@@ -14,7 +14,7 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
 | Product | Primary work | File contract |
 | --- | --- | --- |
 | MiCoPi Paint | Illustration and raster editing | Retain existing `.mcp` projects, header detection, image import and PNG export |
-| MiCoPi Flow | Mind maps, relationship diagrams and a free canvas | Proposed versioned `.micoflow` with stable node IDs and inert links |
+| MiCoPi Flow | Mind maps, relationship diagrams and a free canvas | [Version 1 .micoflow](docs/flow.md) with ordered topics and stable IDs |
 | MiCoPi Note | Local Markdown writing and knowledge management | Plain UTF-8 `.md` readable in other editors |
 | MiCoPi Layout and Motion | Later cover design and timed media | Deferred to the [production plan](docs/workspace-domains.md) |
 
@@ -35,7 +35,10 @@ layouts are separate. A layout named "Flow" remains an ordinary Paint layout.
   revision and Undo across navigation. Reject unsafe switches during input.
   Inactive products must not consume canvas input or editor shortcuts.
   Verify dirty close, detached windows and return to the same painting.
-- [ ] **2. Flow.** Start with a root topic, keyboard child/sibling creation,
+- [x] **2a. [Flow document](docs/flow.md).** Registered commands for tree edits,
+  independent verified Undo/Redo, Markdown heading import, safe versioned files
+  and a dirty-close check. Exercise replacement failures and transport parity.
+- [ ] **2b. Flow editor.** Start with a root topic, keyboard child/sibling creation,
   text editing, reorder/reparent, collapse, automatic layout, pan and zoom.
   Validate tree invariants, round-trip files, undo grouped changes and export
   PNG/SVG. Later allow free links, groups, images and drawing references.

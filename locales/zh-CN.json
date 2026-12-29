@@ -1916,5 +1916,19 @@
   "Preview supports files up to 1 MiB.": "预览文件不能超过 1 MiB。",
   "Choose a UTF-8 Markdown file.": "请选择 UTF-8 编码的 Markdown 文件。",
   "Too many lines or a line is too long to preview.": "行数过多或单行过长，无法预览。",
-  "Preview supports up to 512 headings.": "预览最多支持 512 个标题。"
+  "Preview supports up to 512 headings.": "预览最多支持 512 个标题。",
+  "Discard unsaved changes to this mind map?": "放弃对此思维导图的未保存更改？",
+  "Inspect Mind Map": "查看思维导图",
+  "New Mind Map": "新建思维导图",
+  "Open Mind Map": "打开思维导图",
+  "Save Mind Map": "保存思维导图",
+  "Import Markdown Headings": "导入 Markdown 标题",
+  "Add Topic": "添加主题",
+  "Edit Topic": "编辑主题",
+  "Move Branch": "移动分支",
+  "Delete Branch": "删除分支",
+  "Fold or Expand Branch": "折叠或展开分支",
+  "Undo Map Edit": "撤销导图编辑",
+  "Redo Map Edit": "重做导图编辑",
+  "Current Mind Map": "当前思维导图"
 }

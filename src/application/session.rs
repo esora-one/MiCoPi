@@ -394,6 +394,7 @@ pub struct Session {
     pub(crate) presentation_captures: super::presentation_captures::Captures,
     /// Transient host observations, excluded from document/replay metadata.
     pub(crate) desktop_diagnostics: Option<Value>,
+    pub(crate) flow: super::flow::Flow,
     pub(crate) suite_active: Option<crate::ui::suite::Destination>,
     pub(crate) suite_result: Option<Value>,
     pub(crate) drawing_performance: super::drawing_performance::DrawingPerformance,
@@ -472,6 +473,7 @@ impl Session {
             ui_effects: VecDeque::new(),
             presentation_captures: Default::default(),
             desktop_diagnostics: None,
+            flow: Default::default(),
             suite_active: None,
             suite_result: None,
             drawing_performance: Default::default(),
@@ -552,6 +554,7 @@ impl Session {
         let recordable = self.registry.actions.get(&action.action).is_none_or(|d| {
             !d.is_read_only()
                 && !d.operation.is_some_and(Operation::is_replay)
+                && !d.operation.is_some_and(Operation::is_flow)
                 && d.operation != Some(Operation::SuiteSwitch)
         });
         let deferred = desktop && recordable && self.begin_queued_control(&action)?;
@@ -642,6 +645,7 @@ impl Session {
             // request submits its outcome after the same validation and handler.
             let recording = !deferred
                 && !read_only
+                && !op.is_some_and(Operation::is_flow)
                 && !op.is_some_and(Operation::is_replay)
                 && !matches!(op, Some(Operation::Pointer | Operation::SuiteSwitch));
             let atomic_group = matches!(op, Some(Operation::PipelineRun | Operation::WorkflowRun))
@@ -732,6 +736,7 @@ impl Session {
                         }
                     }
                     if !read_only
+                        && !op.is_some_and(Operation::is_flow)
                         && !self.doc.history_group_active()
                         && !(failed && self.registry.actions[&id].is_document_atomic())
                         && !matches!(
@@ -870,6 +875,9 @@ impl Session {
         validate(&definition.schema(), &action.args)?;
         if let Some(op) = definition.operation {
             validate(&op.schema(), &action.args)?;
+            if op.is_flow() {
+                super::flow::validate_literal(&action.args)?;
+            }
             if op.is_brush_preset() {
                 crate::plugins::brush_presets::validate_literal(op, &action.args)?;
             }

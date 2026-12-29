@@ -1916,5 +1916,19 @@
   "Preview supports files up to 1 MiB.": "Preview supports files up to 1 MiB.",
   "Choose a UTF-8 Markdown file.": "Choose a UTF-8 Markdown file.",
   "Too many lines or a line is too long to preview.": "Too many lines or a line is too long to preview.",
-  "Preview supports up to 512 headings.": "Preview supports up to 512 headings."
+  "Preview supports up to 512 headings.": "Preview supports up to 512 headings.",
+  "Discard unsaved changes to this mind map?": "Discard unsaved changes to this mind map?",
+  "Inspect Mind Map": "Inspect Mind Map",
+  "New Mind Map": "New Mind Map",
+  "Open Mind Map": "Open Mind Map",
+  "Save Mind Map": "Save Mind Map",
+  "Import Markdown Headings": "Import Markdown Headings",
+  "Add Topic": "Add Topic",
+  "Edit Topic": "Edit Topic",
+  "Move Branch": "Move Branch",
+  "Delete Branch": "Delete Branch",
+  "Fold or Expand Branch": "Fold or Expand Branch",
+  "Undo Map Edit": "Undo Map Edit",
+  "Redo Map Edit": "Redo Map Edit",
+  "Current Mind Map": "Current Mind Map"
 }
